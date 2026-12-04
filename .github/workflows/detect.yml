@@ -17,8 +17,9 @@ jobs:
           node-version: 22
       - name: Make test photos
         run: |
-          pip install numpy pillow
+          pip install numpy pillow opencv-python-headless
           mkdir -p tests/scenes
           python tests/make_scenes.py tests/scenes
+          python tests/make_camera_scenes.py tests/scenes
       - name: Run detector
         run: node tests/detect_test.mjs tests/scenes

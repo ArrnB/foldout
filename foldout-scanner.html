@@ -1054,7 +1054,10 @@
   let capturedUrl = null;
 
   // hint: corners found live by the camera, as fractions of the photo's
-  // width and height. Used if detecting on the still photo finds nothing.
+  // width and height, and how sure that was. Used if detecting on the still
+  // photo finds nothing or is less sure: the live outline was seen on several
+  // looks in a row, so a page the camera was sure of (and took by itself)
+  // is cropped straight away even if this one look is less certain.
   function loadIntoCropper(file, hint){
     // An object URL lets the browser read the file directly, instead of
     // copying a 10+ MB photo into a base64 string first.
@@ -1086,10 +1089,12 @@
 
   function showInCropper(img, url, hint){
     capturedImg = img;
-    detected = detectInImage(img) || (hint ? {
+    const still = detectInImage(img);
+    const live = hint ? {
       corners: hint.corners.map(p => ({x: p.x*img.naturalWidth, y: p.y*img.naturalHeight})),
       score: hint.score,
-    } : null);
+    } : null;
+    detected = live && (!still || live.score > still.score) ? live : still;
     els.cropImg.src = url;
     showScreen("screen-crop");
     // wait a frame for layout
@@ -1135,14 +1140,22 @@
                    reached from the photo's border without crossing such
                    a line is background; what is left enclosed is the page.
                    This finds a white page on a light table, where the
-                   brightness split cannot.
+                   brightness split cannot. Tried at three strengths of
+                   edge, as the paper's edge can be fainter than its text.
 
      The biggest such area is wrapped in its convex hull, and the
-     largest four-cornered shape that fits in the hull is the page. It
-     is only accepted if it looks like a page: convex, no corner sharper
-     than 35°, between 12% and 98% of the photo, and filling most of the
-     area it was found from. Otherwise null, and the corners start at
-     their usual default.
+     largest four-cornered shape that fits in the hull is the page. Its
+     sides are straightened and moved onto the paper's edge. It is only
+     accepted if it looks like a page: convex, no corner sharper than
+     35°, between 12% and 98% of the photo, filling most of the area it
+     was found from, and with most of its outline on an edge where the
+     paper is lighter (or darker) than its surroundings all the way round.
+     Otherwise null, and the corners start at their usual default. An
+     outline is never sure if part of it is the photo's own border (the
+     page is cut off) or if one side fades instead of stepping (the edge
+     of a shadow across the page). Of the candidates that pass, the one
+     whose outline is best supported wins, and the bigger one when two
+     are about as good.
 
      Returns [TL, TR, BR, BL] in the given image's pixels, plus a score
      (0–1) for how sure it is, or null.
@@ -1155,6 +1168,7 @@
     // Brightness, softened twice with a 5×5 box blur so paper texture and text fade.
     let gray = new Float32Array(N);
     for(let i=0, j=0; i<N; i++, j+=4) gray[i] = 0.299*rgba[j] + 0.587*rgba[j+1] + 0.114*rgba[j+2];
+    const sharpGray = gray; // unsoftened, for sideSharpness
     function blur(src){
       const tmp = new Float32Array(N), out = new Float32Array(N), R = 2;
       for(let y=0; y<H; y++){
@@ -1175,6 +1189,8 @@
       return out;
     }
     gray = blur(blur(gray));
+    // Softened brightness at the nearest pixel, clamped to the photo.
+    const at = (x, y) => gray[Math.max(0, Math.min(H-1, Math.round(y)))*W + Math.max(0, Math.min(W-1, Math.round(x)))];
 
     // How sharply brightness changes at each pixel (Sobel). Used to find the
     // page's outline, and to put each side exactly on it at the end.
@@ -1280,6 +1296,7 @@
 
     function refineSides(quad, edge){
       const lines = [];
+      const cx = (quad[0].x+quad[1].x+quad[2].x+quad[3].x)/4, cy = (quad[0].y+quad[1].y+quad[2].y+quad[3].y)/4;
       for(let s=0; s<4; s++){
         const a = quad[s], b = quad[(s+1)%4];
         const len = Math.hypot(b.x-a.x, b.y-a.y);
@@ -1306,24 +1323,45 @@
         }
         if(!best || bestCount < 8) return quad;
         let line = fitLine(band.filter(r => Math.abs(best.nx*r.x + best.ny*r.y + best.c) < 1.5));
+        // Turn the normal to point into the page.
+        if(line.nx*cx + line.ny*cy + line.c < 0) line = { nx: -line.nx, ny: -line.ny, c: -line.c };
+        lines.push({ line, a, b, len });
+      }
 
-        // Slide the line along its normal to the strongest brightness change nearby.
+      // Slide each line along its normal onto the strongest brightness change
+      // nearby that faces the same way as the page's: the paper lighter than
+      // what is outside it (darker, for a dark page), judged on all four sides
+      // together. Otherwise a side can jump to a stronger edge just next to the
+      // page, such as a keyboard beside it or the outer rim of its shadow.
+      const steps = lines.map(({ line, a, b, len }) => {
         const { nx, ny } = line;
         const dx = -ny, dy = nx;  // along the line
         const ox = -line.c*nx, oy = -line.c*ny;  // a point on it
         const along = ((a.x+b.x)/2 - ox)*dx + ((a.y+b.y)/2 - oy)*dy;
-        const sums = new Float64Array(13);
+        const sums = new Float64Array(13), signed = new Float64Array(13);
         for(let k=1; k<20; k++){
           const t = along + (k/20 - 0.5)*len*0.8;
+          const px = ox + dx*t, py = oy + dy*t;
           for(let o=-6; o<=6; o++){
-            const x = Math.round(ox + dx*t + nx*o), y = Math.round(oy + dy*t + ny*o);
+            const x = Math.round(px + nx*o), y = Math.round(py + ny*o);
             if(x >= 1 && x < W-1 && y >= 1 && y < H-1) sums[o+6] += mag[y*W + x];
+            signed[o+6] += at(px + nx*(o+2), py + ny*(o+2)) - at(px + nx*(o-2), py + ny*(o-2)); // inside minus outside
           }
         }
-        let bestO = 0;
-        for(let o=-6; o<=6; o++) if(sums[o+6] > sums[bestO+6]) bestO = o;
-        if(sums[bestO+6] > 0) line = { nx, ny, c: line.c - bestO };
-        lines.push(line);
+        return { sums, signed };
+      });
+      let polarity = 0;
+      for(const { signed } of steps) for(const v of signed) polarity += v;
+      polarity = polarity >= 0 ? 1 : -1;
+      for(let s=0; s<4; s++){
+        const { sums, signed } = steps[s];
+        let bestO = null;
+        for(let o=-6; o<=6; o++){
+          if(signed[o+6]*polarity <= 0) continue;
+          if(bestO === null || sums[o+6] > sums[bestO+6]) bestO = o;
+        }
+        const line = lines[s].line;
+        lines[s] = bestO !== null && sums[bestO+6] > 0 ? { nx: line.nx, ny: line.ny, c: line.c - bestO } : line;
       }
       const out = [];
       for(let s=0; s<4; s++){
@@ -1338,9 +1376,7 @@
       return out;
     }
 
-    // What share of the four sides runs along a real edge: sampled every few
-    // pixels, a sample counts if the brightness changes sharply within a
-    // pixel or two of it. A real page scores close to 1.
+    // Strong edges: well above what most of the photo has, and never tiny.
     let strongEdge = 0;
     {
       const values = [];
@@ -1348,8 +1384,20 @@
       values.sort((a,b) => a-b);
       strongEdge = Math.max(24, values[Math.floor(values.length*0.90)] || 0);
     }
+
+    // What share of the four sides runs along a real edge: sampled every few
+    // pixels, a sample counts if the brightness changes sharply within a
+    // pixel or two of it. A real page scores close to 1.
+    //
+    // The edge must also face the same way all round: the paper is lighter
+    // (or, for a dark page, darker) than what is just outside it, on every
+    // side. That is what separates a page from an outline that only follows
+    // edges, such as the squares of a checked tablecloth or wood grain,
+    // where it is lighter inside at one point and darker at the next.
     function edgeSupport(q){
-      let hits = 0, total = 0;
+      // Corners go round clockwise on screen (TL, TR, BR, BL), so (nx, ny) below points into the page.
+      const samples = [];
+      let sum = 0, nearBorder = 0;
       for(let s=0; s<4; s++){
         const a = q[s], b = q[(s+1)%4];
         const len = Math.hypot(b.x-a.x, b.y-a.y);
@@ -1358,18 +1406,56 @@
         for(let k=1; k<steps; k++){
           const t = 0.06 + 0.88*k/steps;
           const px = a.x + (b.x-a.x)*t, py = a.y + (b.y-a.y)*t;
+          // A side running along the photo's own border (page cut off) counts as supported.
+          if(px < 3 || px > W-3 || py < 3 || py > H-3){ samples.push(null); continue; }
+          // One just inside it may have been put on the photo's edge by refineSides.
+          if(px < 7 || px > W-7 || py < 7 || py > H-7) nearBorder++;
           let m = 0;
           for(let o=-2; o<=2; o++){
             const x = Math.round(px + nx*o), y = Math.round(py + ny*o);
             if(x >= 0 && x < W && y >= 0 && y < H) m = Math.max(m, mag[y*W + x]);
           }
-          // A side running along the photo's own border (page cut off) counts as supported.
-          const onBorder = px < 2 || px > W-2 || py < 2 || py > H-2;
-          if(onBorder || m >= strongEdge*0.6) hits++;
-          total++;
+          const step = at(px + nx*3, py + ny*3) - at(px - nx*3, py - ny*3); // inside minus outside
+          samples.push({ m, step });
+          sum += step;
         }
       }
-      return total ? hits/total : 0;
+      const sign = sum >= 0 ? 1 : -1;
+      let hits = 0, onBorder = nearBorder, inside = 0, insideHits = 0;
+      for(const p of samples){
+        if(!p){ onBorder++; hits++; continue; }
+        inside++;
+        if(p.m >= strongEdge*0.6 && p.step*sign > 3){ hits++; insideHits++; }
+      }
+      if(!samples.length) return { support: 0, onBorder: 0, insideSupport: 0 };
+      return { support: hits/samples.length, onBorder: onBorder/samples.length, insideSupport: inside ? insideHits/inside : 0 };
+    }
+
+    // How abruptly brightness changes across a side, on the unsoftened photo:
+    // the steepest step in the brightness profile across it (averaged along
+    // the side, so text and grain even out) as a share of the whole change.
+    // About 0.3–0.5 at a paper's edge, which goes from paper to background
+    // within a pixel or two. The edge of a phone's or hand's shadow fades
+    // over ten pixels or more, and scores well under 0.2.
+    function sideSharpness(a, b){
+      const len = Math.hypot(b.x-a.x, b.y-a.y);
+      if(len < 8) return 1;
+      const nx = -(b.y-a.y)/len, ny = (b.x-a.x)/len;
+      const R = 8, prof = new Float64Array(2*R+1);
+      let n = 0;
+      for(let k=1; k<20; k++){
+        const t = 0.1 + 0.8*k/20;
+        const px = a.x + (b.x-a.x)*t, py = a.y + (b.y-a.y)*t;
+        if(px < R || px > W-1-R || py < R || py > H-1-R) continue;
+        for(let o=-R; o<=R; o++) prof[o+R] += sharpGray[Math.round(py + ny*o)*W + Math.round(px + nx*o)];
+        n++;
+      }
+      if(n < 5) return 1; // along the photo's border: nothing to measure
+      const whole = Math.abs((prof[2*R] + prof[2*R-1]) - (prof[0] + prof[1])) / 2;
+      if(whole < 1e-6) return 0;
+      let steepest = 0;
+      for(let o=1; o<=2*R; o++) steepest = Math.max(steepest, Math.abs(prof[o] - prof[o-1]));
+      return steepest / whole;
     }
 
     function quadArea(q){
@@ -1432,6 +1518,9 @@
       return min;
     }
 
+    const CUT_OFF_SCORE = 0.9;  // below AUTO_CROP_SCORE and CAPTURE_SCORE
+    const SHADOW_SCORE = 0.6;
+    const CRISP = 0.25;         // sideSharpness below this is a shadow's edge
     function judge(area){
       if(!area || area.hull.length < 4) return null;
       const found = largestQuad(area.hull);
@@ -1443,10 +1532,27 @@
       if(share < 0.12 || share > 0.98) return null;
       if(fill < 0.85 || fill > 1.2) return null;
       if(smallestAngle(quad) < 35) return null;
-      const support = edgeSupport(quad);
+      const { support, onBorder, insideSupport } = edgeSupport(quad);
+      const sharpness = [0,1,2,3].map(s => +sideSharpness(quad[s], quad[(s+1)%4]).toFixed(2));
+      // Most of the outline has to follow a page's edge to count as a guess
+      // at all, and so must most of the part of it inside the photo (an
+      // outline that is mostly the photo's border is no evidence of a page).
+      if(support < 0.5 || insideSupport < 0.5) return null;
       // Sure when all four sides run along real edges and the page is comfortably sized.
-      const score = Math.max(0, Math.min(1, support * Math.min(1, share/0.25)));
-      return { corners: quad, score, debug: { support: +support.toFixed(2), fill: +fill.toFixed(2), share: +share.toFixed(2) } };
+      let score = Math.max(0, Math.min(1, support * Math.min(1, share/0.25)));
+      // Part of the outline is the photo's own border: the page runs out of
+      // the picture, or this is not the page at all but whatever reaches the
+      // border (with the photo's edge standing in for a side, such an outline
+      // looks as well supported as the page's). Either way, never sure: a
+      // page with a piece missing should not be cropped or taken by itself.
+      const cutOff = onBorder > 0.05;
+      if(cutOff) score = Math.min(score, CUT_OFF_SCORE);
+      // A side that fades rather than steps is the edge of a shadow across
+      // the page, not the paper's: kept as a guess, but well short of sure,
+      // so an outline that is crisp all round wins over it.
+      const shadowSide = sharpness.some(v => v < CRISP);
+      if(shadowSide) score = Math.min(score, SHADOW_SCORE);
+      return { corners: quad, score, cutOff, debug: { support: +support.toFixed(2), fill: +fill.toFixed(2), share: +share.toFixed(2), onBorder: +onBorder.toFixed(2), sharpness } };
     }
 
     const candidates = [];
@@ -1479,13 +1585,14 @@
       if(c){ c.method = "brightness"; candidates.push(c); }
     }
 
-    // 2. Edges.
-    {
-      const values = [];
-      for(let i=0; i<N; i+=8) values.push(mag[i]);
-      values.sort((a,b) => a-b);
-      // Strong edges: well above what most of the photo has, and never tiny.
-      const cut = Math.max(24, values[Math.floor(values.length*0.90)] || 0);
+    // 2. Edges, at a few strengths. The strongest edges in a photo are often
+    // the text on the page, and the paper's own edge on a light table can be
+    // fainter than that: at the strong cut its outline has gaps and the
+    // page leaks into the background, so fainter cuts are tried as well.
+    // (Text and table texture also become walls at a faint cut, but walls
+    // inside the page do no harm, and texture outside fails the page checks.)
+    for(const cut of [strongEdge, strongEdge*0.6, strongEdge*0.4]){
+      if(cut < 10) break;
       const open = new Uint8Array(N);
       for(let i=0; i<N; i++) open[i] = 1;
       // Edges are thickened by one pixel so small gaps in the outline do not leak.
@@ -1523,6 +1630,7 @@
       const c = document.createElement("canvas");
       c.width = w; c.height = h;
       const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.imageSmoothingQuality = "high"; // average pixels when shrinking, see camTick
       ctx.drawImage(img, 0, 0, w, h);
       const found = detectDocument(ctx.getImageData(0, 0, w, h).data, w, h);
       if(!found) return null;
@@ -1551,6 +1659,7 @@
   const HOLD_MS = 900;          // how long the page must stay put
   const STILL = 0.02;           // corners may move up to 2% of the picture's diagonal and still count as still
   const FRAME_MS = 140;         // time between detections
+  const GLITCH_FRAMES = 2;      // looks in a row that may miss the page (or be unsure) without starting over
   const AUTO_CAPTURE_KEY = "foldout.autoCapture";
 
   const cam = {
@@ -1558,9 +1667,25 @@
     last: null,          // corners of the previous detection (detection-canvas px)
     lastScore: 0,        // and how sure that detection was
     steadySince: 0,      // when the page last started holding still
+    glitches: 0,         // looks in a row since the last good one
     shown: null,         // corners currently drawn (smoothed), as fractions of the video
     canvas: document.createElement("canvas"),
   };
+
+  // Corners come as TL, TR, BR, BL, with top-left taken as the corner nearest
+  // the picture's top-left. With the page turned about 45° two corners are
+  // about as near, and the naming can swap from one look to the next. This
+  // finds how far round the naming has turned since the previous look, so
+  // that the page is not taken to have jumped.
+  function cornerShift(cur, prev){
+    let best = 0, bestD = Infinity;
+    for(let k=0; k<4; k++){
+      let d = 0;
+      for(let i=0; i<4; i++) d = Math.max(d, Math.hypot(cur[i].x - prev[(i+k)%4].x, cur[i].y - prev[(i+k)%4].y));
+      if(d < bestD){ bestD = d; best = k; }
+    }
+    return { shift: best, dist: bestD };
+  }
   cam.ctx = cam.canvas.getContext("2d", { willReadFrequently: true });
 
   function autoCaptureOn(){
@@ -1621,7 +1746,7 @@
     }
     showScreen("screen-camera");
     setAutoCapture(autoCaptureOn());
-    cam.last = null; cam.shown = null; cam.steadySince = 0;
+    cam.last = null; cam.shown = null; cam.steadySince = 0; cam.glitches = 0;
     drawQuad(null);
     cam.running = true;
     cam.timer = setTimeout(camTick, FRAME_MS);
@@ -1670,6 +1795,9 @@
       const scale = DETECT_SIZE / Math.max(v.videoWidth, v.videoHeight);
       const w = Math.round(v.videoWidth*scale), h = Math.round(v.videoHeight*scale);
       if(cam.canvas.width !== w || cam.canvas.height !== h){ cam.canvas.width = w; cam.canvas.height = h; }
+      // Shrinking a 4K frame ~12 times with the default smoothing skips most
+      // pixels, which turns text and paper grain into speckle; "high" averages them.
+      cam.ctx.imageSmoothingQuality = "high";
       cam.ctx.drawImage(v, 0, 0, w, h);
       let found = null;
       try{ found = detectDocument(cam.ctx.getImageData(0, 0, w, h).data, w, h); }catch(_){}
@@ -1681,24 +1809,39 @@
   function handleDetection(found, w, h){
     const now = performance.now();
     const sure = found && found.score >= CAPTURE_SCORE;
+    // One look in a few can miss a page that is plainly there (a flicker of
+    // light, a frame caught mid-focus) or be a little less sure. Up to
+    // GLITCH_FRAMES such looks in a row are passed over: the outline stays,
+    // and the ring keeps its progress (it only completes on a sure look).
+    if(cam.shown && (!found || (cam.steadySince && !sure)) && cam.glitches < GLITCH_FRAMES){
+      cam.glitches++;
+      return;
+    }
+    cam.glitches = 0;
     if(!found){
       cam.last = null; cam.lastScore = 0; cam.steadySince = 0; cam.shown = null;
       drawQuad(null); setRing(0);
       els.camStatus.textContent = "Looking for a page…";
       return;
     }
+    // Still if no corner moved much since the last look, whichever corner is called top-left.
+    const diag = Math.hypot(w, h);
+    let moved = 1, shift = 0;
+    if(cam.last){ const m = cornerShift(found.corners, cam.last); moved = m.dist / diag; shift = m.shift; }
     // Smooth the drawn outline a little so it does not jitter.
     const frac = found.corners.map(p => ({x: p.x/w, y: p.y/h}));
-    cam.shown = cam.shown ? cam.shown.map((p, i) => ({x: p.x*0.5 + frac[i].x*0.5, y: p.y*0.5 + frac[i].y*0.5})) : frac;
-    // Still if no corner moved much since the last look.
-    const diag = Math.hypot(w, h);
-    const moved = cam.last ? Math.max(...found.corners.map((p, i) => Math.hypot(p.x - cam.last[i].x, p.y - cam.last[i].y))) / diag : 1;
+    cam.shown = cam.shown ? frac.map((p, i) => {
+      const q = cam.shown[(i+shift)%4];
+      return {x: q.x*0.5 + p.x*0.5, y: q.y*0.5 + p.y*0.5};
+    }) : frac;
     cam.last = found.corners;
     cam.lastScore = found.score;
     if(!sure || moved > STILL){
       cam.steadySince = 0; setRing(0);
       drawQuad(cam.shown, false);
-      els.camStatus.textContent = sure ? "Hold still…" : "Move closer or flatten the page";
+      els.camStatus.textContent = sure ? "Hold still…"
+        : found.cutOff ? "Move back so the whole page is in view"
+        : "Move closer or flatten the page";
       return;
     }
     if(!cam.steadySince) cam.steadySince = now;
