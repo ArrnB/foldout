@@ -1593,7 +1593,7 @@
       }
 
       // Whether quad (TL, TR, BR, BL) looks like a page, and how sure that is (null if not).
-      function scoreQuad(quad, hitShare = 0.6){
+      function scoreQuad(quad, hitShare = 0.6, fullShare = 0.15){
         const qArea = quadArea(quad);
         const share = qArea / N;
         if(share < 0.12 || share > 0.98) return null;
@@ -1605,10 +1605,12 @@
         // outline that is mostly the photo's border is no evidence of a page).
         if(support < 0.5 || insideSupport < 0.5) return null;
         // Sure when all four sides run along real edges and the page fills at
-        // least 15% of the photo (still 1.2 megapixels of page at 4K). On
-        // 2,272 SmartDoc frames, 25% here held back 625 right outlines and
-        // 15% let through no wrong ones.
-        let score = Math.max(0, Math.min(1, support * Math.min(1, share/0.15)));
+        // least fullShare of the photo: 15% (still 1.2 megapixels of page at
+        // 4K) for an outline traced round an area, which on 2,272 SmartDoc
+        // frames let through no wrong ones where 25% held back 625 right ones.
+        // An outline made of lines needs 25%: lines can be joined across a
+        // bedsheet into a sure-looking outline of a small page and some cloth.
+        let score = Math.max(0, Math.min(1, support * Math.min(1, share/fullShare)));
         // Part of the outline is the photo's own border: the page runs out of
         // the picture, or this is not the page at all but whatever reaches the
         // border (with the photo's edge standing in for a side, such an outline
@@ -1847,7 +1849,7 @@
         let best = null;
         for(const s of shortlist.slice(0, 10)){
           if(!backgroundAllRound(s.q)) continue;
-          const c = scoreQuad(s.q, LINE_HIT);
+          const c = scoreQuad(s.q, LINE_HIT, 0.25);
           if(c && (!best || c.score > best.score + 0.05 || (Math.abs(c.score - best.score) <= 0.05 && quadArea(c.corners) > quadArea(best.corners)))) best = c;
         }
         return best;
