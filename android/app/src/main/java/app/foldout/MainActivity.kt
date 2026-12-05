@@ -54,6 +54,7 @@ import java.io.File
  *  - "Choose from Library" opens the photo picker
  *  - text recognition (ML Kit) for searchable PDFs
  *  - Share: the made PDF or JPGs go to the Android share sheet
+ *  - Share the app: its own APK, from the About page
  *  - saved PDFs and JPGs go to Downloads/Foldout
  *  - the Back button steps back through the scanner's screens
  *
@@ -420,6 +421,39 @@ class MainActivity : ComponentActivity() {
                 } catch (e: ActivityNotFoundException) {
                     Toast.makeText(this@MainActivity, R.string.share_failed, Toast.LENGTH_SHORT).show()
                 }
+            }
+        }
+
+        /** {version, size, split} for the About page; split: installed in parts (Play), can't be sent as one file. */
+        @JavascriptInterface
+        fun appInfo(): String {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            val apk = File(applicationInfo.sourceDir)
+            return JSONObject()
+                .put("version", info.versionName ?: "")
+                .put("size", apk.length())
+                .put("split", !applicationInfo.splitSourceDirs.isNullOrEmpty())
+                .toString()
+        }
+
+        /** Shares the app's own APK through the share sheet. */
+        @JavascriptInterface
+        fun shareApp() {
+            try {
+                if (!applicationInfo.splitSourceDirs.isNullOrEmpty()) error("split install")
+                val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "app"
+                val dir = File(cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                val copy = File(dir, "Foldout-$version.apk")
+                File(applicationInfo.sourceDir).inputStream().use { input -> copy.outputStream().use { input.copyTo(it) } }
+                val uri = uriFor(copy)
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("application/vnd.android.package-archive")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = android.content.ClipData.newRawUri(null, uri)
+                runOnUiThread { startActivity(Intent.createChooser(send, getString(R.string.share_app))) }
+            } catch (e: Throwable) {
+                runOnUiThread { Toast.makeText(this@MainActivity, R.string.share_failed, Toast.LENGTH_SHORT).show() }
             }
         }
 

@@ -177,6 +177,21 @@
   .scan-menu-item svg{ color:var(--muted); flex-shrink:0; }
   .scan-menu-item small{ display:block; font-weight:400; font-size:11.5px; color:var(--muted); margin-top:2px; }
 
+  /* ---- About Foldout / share the app ---- */
+  .brand-btn{ background:none; border:none; padding:4px 6px 4px 0; color:inherit; font:inherit; cursor:pointer; border-radius:8px; }
+  .brand-btn:active{ opacity:.7; }
+  .about-body{ flex:1; overflow-y:auto; padding:34px 20px 24px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .about-mark{ width:76px; height:76px; border-radius:20px; background:linear-gradient(155deg, var(--accent), #7A93FF); position:relative; box-shadow:0 12px 32px rgba(61,90,254,.35); }
+  .about-mark::after{ content:""; position:absolute; left:16px; right:16px; top:47%; height:4px; border-radius:2px; background:rgba(255,255,255,.9); }
+  .about-name{ font-size:24px; font-weight:700; letter-spacing:-0.02em; margin:18px 0 4px; }
+  .about-version{ font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .about-tag{ font-size:14px; color:var(--muted); line-height:1.5; margin:16px 0 26px; max-width:300px; }
+  .about-card{ width:100%; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:18px 16px; text-align:left; }
+  .about-card h3{ margin:0 0 6px; font-size:15px; font-weight:650; }
+  .about-card p{ margin:0 0 14px; font-size:13px; color:var(--muted); line-height:1.5; }
+  .about-card .btn{ width:100%; }
+  .about-steps{ margin:14px 0 0; padding-left:18px; font-size:12.5px; color:var(--muted); line-height:1.6; }
+
   /* ---- Library (list of documents) ---- */
   .lib-title{ font-size:26px; font-weight:700; letter-spacing:-0.02em; margin:2px 0 4px; }
   .lib-sub{ font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-bottom:16px; }
@@ -539,10 +554,10 @@
   <!-- ============ LIBRARY: every saved document ============ -->
   <section class="screen active" id="screen-docs">
     <div class="topbar">
-      <div class="brand">
+      <button class="brand brand-btn" id="about-btn" aria-label="about Foldout and sharing the app">
         <div class="brand-mark"></div>
         <div class="brand-name">Foldout</div>
-      </div>
+      </button>
       <button class="topbar-action" id="signature-btn"><svg width="13" height="13" style="vertical-align:-2px; margin-right:5px;" viewBox="0 0 24 24" fill="none"><path d="M3 21C6 21 7 17 9.5 17C12 17 11 20 14 20C16 20 17 18.5 18 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 4.5L19.5 9.5L11 18L6 18.5L6.5 13.5L14.5 4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Signature</button>
     </div>
     <div class="home-scroll">
@@ -561,6 +576,34 @@
     </div>
     <div class="bottombar">
       <button class="btn btn-primary" id="new-scan-btn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 8C4 6.34315 5.34315 5 7 5H8.5L9.5 3H14.5L15.5 5H17C18.6569 5 20 6.34315 20 8V16C20 17.6569 18.6569 19 17 19H7C5.34315 19 4 17.6569 4 16V8Z" stroke="white" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" stroke="white" stroke-width="1.8"/></svg>New scan</button>
+    </div>
+  </section>
+
+  <!-- ============ ABOUT: version, and sharing the app itself ============ -->
+  <section class="screen" id="screen-about">
+    <div class="topbar">
+      <button class="icon-btn" id="about-back" aria-label="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="brand-name">About</div>
+      <div style="width:34px;"></div>
+    </div>
+    <div class="about-body">
+      <div class="about-mark"></div>
+      <div class="about-name">Foldout</div>
+      <div class="about-version" id="about-version">Scanner</div>
+      <div class="about-tag">Scan, sign and share documents. Everything stays on this device: no account, no upload.</div>
+      <div class="about-card">
+        <h3>Share Foldout</h3>
+        <p id="about-share-text">Send the app to someone: it goes as an APK file through WhatsApp, Quick Share, Gmail, Drive or any app you pick.</p>
+        <button class="btn btn-primary" id="share-app-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="18" cy="5" r="2.5" stroke="white" stroke-width="1.8"/><circle cx="6" cy="12" r="2.5" stroke="white" stroke-width="1.8"/><circle cx="18" cy="19" r="2.5" stroke="white" stroke-width="1.8"/><path d="M8.2 10.8L15.8 6.2M8.2 13.2L15.8 17.8" stroke="white" stroke-width="1.8"/></svg>
+          Share the app
+        </button>
+        <ol class="about-steps" id="about-steps">
+          <li>They open the APK file on their Android phone.</li>
+          <li>If Android asks, they allow installing apps from that source (WhatsApp, Files…).</li>
+          <li>Tap Install. Android 10 or newer.</li>
+        </ol>
+      </div>
     </div>
   </section>
 
@@ -945,7 +988,8 @@
   let idCounter = 1;
 
   const els = {};
-  ["screen-docs","screen-home","screen-crop","screen-filter","screen-export",
+  ["screen-docs","screen-home","screen-crop","screen-filter","screen-export","screen-about",
+   "about-btn","about-back","about-version","about-share-text","share-app-btn","about-steps",
    "signature-btn","lib-sub","doc-list","docs-empty","new-scan-btn","doc-back","id-card-item",
    "sig-camera-input","sig-gallery-input","tab-sign-btn","sign-panel","sign-none","sign-have","sig-place",
    "sig-size-field","sig-size","sig-size-value","sig-manage",
@@ -4381,6 +4425,28 @@
   }
 
   els.docBack.addEventListener("click", leaveDoc);
+
+  /* ---------- About: share the app itself (Android app only) ---------- */
+  function canShareApp(){ return !!(window.FoldoutAndroid && typeof window.FoldoutAndroid.shareApp === "function"); }
+  els.aboutBtn.addEventListener("click", () => {
+    let info = null;
+    try{ info = window.FoldoutAndroid && window.FoldoutAndroid.appInfo ? JSON.parse(window.FoldoutAndroid.appInfo()) : null; }catch(_){}
+    els.aboutVersion.textContent = info ? `Version ${info.version}${info.size ? " · " + formatBytes(info.size) : ""}` : "Web version";
+    const ok = canShareApp() && !(info && info.split);
+    els.shareAppBtn.style.display = ok ? "" : "none";
+    els.aboutSteps.style.display = ok ? "" : "none";
+    els.aboutShareText.textContent = !canShareApp()
+      ? "Sharing the app works inside the Foldout Android app. Here, share the address of this page instead."
+      : info && info.split
+        ? "This copy was installed from the Play Store in parts, so it can't be sent as one file. Share the Play Store link instead."
+        : "Send the app to someone: it goes as an APK file through WhatsApp, Quick Share, Gmail, Drive or any app you pick.";
+    showScreen("screen-about");
+  });
+  els.aboutBack.addEventListener("click", () => showScreen("screen-docs"));
+  els.shareAppBtn.addEventListener("click", () => {
+    toast("Preparing the app…");
+    window.FoldoutAndroid.shareApp();
+  });
   els.newScanBtn.addEventListener("click", (e) => {
     e.stopPropagation(); // the click would otherwise close the menu it opens
     newDoc();
@@ -4419,6 +4485,7 @@
     const active = document.querySelector(".screen.active");
     if(active && active.id === "screen-camera"){ closeCamera(); return true; }
     if(active && active.id === "screen-home"){ leaveDoc(); return true; }
+    if(active && active.id === "screen-about"){ showScreen("screen-docs"); return true; }
     const back = active && {
       "screen-crop": els.cropCancel,
       "screen-filter": els.filterBack,

@@ -19,6 +19,7 @@ Putting it on the Google Play Store: see [PLAY_STORE.md](PLAY_STORE.md).
 - **Save** writes the PDF or JPGs to *Downloads/Foldout* (through MediaStore, so no storage permission); **Share** hands them to any app through the Android share sheet
 - The **Back** button steps back through the scanner's screens and closes the app from the home screen
 - If the camera permission is refused, Take Photo falls back to the photo picker
+- Tapping the Foldout logo (top left of the scan list) opens **About**, with the version and **Share the app**: the app's own APK goes to the share sheet, so anyone can be sent a copy (they allow installing from that source, then tap Install). A copy installed from the Play Store in parts can't be sent as one file, and the page says so
 - If Android stops the app while the phone's camera app is open (common on low memory), the photo is still delivered when it comes back
 
 It asks for **one permission, the camera**, for the live viewfinder, and only the first time you tap Take Photo. Frames are looked at on the phone and never leave it. It has **no internet permission**: the page is bundled inside the app. (The ML Kit libraries ask for internet access to send usage logs; the manifest removes it. The scanner and text recognition models are fetched by Google Play services itself.)
