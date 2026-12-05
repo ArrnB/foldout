@@ -146,7 +146,7 @@
     border:none; border-radius:13px; font-family:var(--sans); font-weight:600; font-size:14.5px;
     padding:14px 16px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;
   }
-  .btn-primary{ background:var(--accent); color:#fff; flex:1.3; }
+  .btn-primary{ background:var(--accent); color:#fff; flex:1.3; box-shadow:0 6px 18px rgba(61,90,254,.28); }
   .btn-secondary{ background:var(--surface); color:var(--ink); border:1px solid var(--line); flex:1; }
   .btn:active{ transform:scale(.98); }
   .btn:disabled{ opacity:.4; }
@@ -175,6 +175,96 @@
   .scan-menu-item:not(:last-child){ border-bottom:1px solid var(--line); }
   .scan-menu-item:active{ background:var(--surface); }
   .scan-menu-item svg{ color:var(--muted); flex-shrink:0; }
+  .scan-menu-item small{ display:block; font-weight:400; font-size:11.5px; color:var(--muted); margin-top:2px; }
+
+  /* ---- Library (list of documents) ---- */
+  .lib-title{ font-size:26px; font-weight:700; letter-spacing:-0.02em; margin:2px 0 4px; }
+  .lib-sub{ font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-bottom:16px; }
+  .doc-list{ display:flex; flex-direction:column; gap:10px; }
+  .doc-row{
+    display:flex; align-items:center; gap:12px; padding:10px; cursor:pointer;
+    background:var(--surface); border:1px solid var(--line); border-radius:14px;
+  }
+  .doc-row:active{ background:var(--surface-2); }
+  .doc-thumb{
+    width:46px; height:60px; border-radius:6px; flex-shrink:0; overflow:hidden;
+    background:var(--paper); box-shadow:0 1px 0 var(--paper-shadow);
+  }
+  .doc-thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .doc-info{ flex:1; min-width:0; }
+  .doc-name{ font-weight:600; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .doc-meta{ font-family:var(--mono); font-size:11px; color:var(--muted); margin-top:4px; }
+  .doc-more{
+    background:none; border:none; color:var(--muted); width:36px; height:36px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;
+  }
+  .doc-more:active{ background:var(--surface-2); }
+  .empty-icon{
+    width:64px; height:64px; border-radius:18px; background:var(--surface); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; color:var(--muted); margin-bottom:6px;
+  }
+
+  /* ---- Sheets: in-app dialogs (instead of the browser's confirm/prompt) ---- */
+  .sheet-backdrop{
+    position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:60;
+    display:flex; align-items:flex-end; justify-content:center;
+    opacity:0; transition:opacity .15s;
+  }
+  .sheet-backdrop[hidden]{ display:none; }
+  .sheet-backdrop.show{ opacity:1; }
+  .sheet{
+    width:100%; max-width:480px; background:var(--surface); border:1px solid var(--line); border-bottom:none;
+    border-radius:18px 18px 0 0; padding:10px 16px max(16px, env(safe-area-inset-bottom));
+    transform:translateY(20px); transition:transform .18s ease-out;
+    max-height:88dvh; overflow-y:auto;
+  }
+  .sheet-backdrop.show .sheet{ transform:none; }
+  .sheet-grip{ width:36px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 12px; }
+  .sheet h3{ margin:0 0 6px; font-size:17px; font-weight:650; letter-spacing:-0.01em; }
+  .sheet p{ margin:0 0 14px; font-size:13.5px; color:var(--muted); line-height:1.5; }
+  .sheet-actions{ display:flex; flex-direction:column; gap:8px; margin-top:6px; }
+  .sheet-actions .btn{ flex:none; width:100%; }
+  .btn-danger{ background:rgba(229,72,77,.14); color:#FF8A8D; border:1px solid rgba(229,72,77,.35); }
+  .sheet-input{
+    width:100%; background:var(--bg); border:1px solid var(--line); border-radius:11px; color:var(--ink);
+    font:inherit; font-size:15px; padding:12px 13px; margin-bottom:12px; -webkit-user-select:text; user-select:text;
+  }
+  .sheet-input:focus{ outline:none; border-color:var(--accent); }
+  .sig-box{
+    border-radius:12px; border:1px solid var(--line); margin-bottom:12px; padding:14px;
+    display:flex; align-items:center; justify-content:center; min-height:110px;
+    background-color:#fff;
+    background-image:linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);
+    background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0;
+  }
+  .sig-box img{ max-width:100%; max-height:120px; display:block; }
+  .btn-row{ display:flex; gap:8px; }
+  .btn-row .btn, .btn-row label.btn{ flex:1; }
+  .link-btn{ background:none; border:none; color:#9DB0FF; font:inherit; font-size:13px; padding:8px 0; cursor:pointer; }
+
+  /* ---- Export options ---- */
+  .seg{ display:flex; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:3px; gap:3px; }
+  .seg button{
+    flex:1; background:none; border:none; color:var(--muted); font:inherit; font-size:13.5px; font-weight:600;
+    padding:9px 6px; border-radius:9px; cursor:pointer;
+  }
+  .seg button.on{ background:var(--surface-2); color:var(--ink); box-shadow:0 1px 0 rgba(255,255,255,.04) inset; }
+  .seg.small button{ font-size:12.5px; padding:7px 4px; }
+  .opt-card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:4px 14px; margin-top:12px; }
+  .opt-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; }
+  .opt-row:not(:last-child){ border-bottom:1px solid var(--line); }
+  .opt-row > span{ font-size:13.5px; font-weight:600; flex-shrink:0; }
+  .opt-row .seg{ background:var(--bg); flex:0 1 230px; }
+  .pw-wrap{ padding:0 0 12px; }
+  .pw-field{ position:relative; }
+  .pw-field .sheet-input{ margin-bottom:6px; padding-right:60px; }
+  .pw-toggle{ position:absolute; right:6px; top:6px; background:none; border:none; color:var(--muted); font:inherit; font-size:12px; padding:8px; cursor:pointer; }
+  .export-summary{ font-family:var(--mono); font-size:11.5px; color:var(--muted); text-align:center; margin-top:14px; }
+  .export-body{ padding-bottom:110px !important; }
+
+  /* ---- Signature on the edit screen ---- */
+  .sign-panel{ padding:14px 16px 4px; overflow-y:auto; flex-shrink:1; min-height:0; display:none; }
+  .sig-input{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; overflow:hidden; clip:rect(0,0,0,0); }
 
   /* ---- Camera screen ---- */
   #screen-camera{ background:#000; }
@@ -429,12 +519,16 @@
 
   /* Toast */
   .toast{
-    position:absolute; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px);
-    background:var(--good); color:#08150F; font-weight:650; font-size:13px;
-    padding:11px 18px; border-radius:30px; opacity:0; transition:opacity .25s, transform .25s;
-    pointer-events:none; white-space:nowrap; z-index:50;
+    position:absolute; left:50%; bottom:calc(88px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(16px);
+    background:#F2F4F7; color:#14161A; font-weight:600; font-size:13px; line-height:1.35;
+    padding:11px 18px; border-radius:22px; opacity:0; transition:opacity .2s, transform .2s;
+    pointer-events:none; z-index:70; max-width:calc(100% - 32px); width:max-content; text-align:center;
+    box-shadow:0 8px 24px rgba(0,0,0,.45); display:flex; align-items:center; gap:14px;
   }
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .toast.show.has-action{ pointer-events:auto; }
+  .toast-action{ background:none; border:none; color:var(--accent); font:inherit; font-weight:700; padding:2px 0; cursor:pointer; }
+  .page-card .thumb-wrap{ cursor:pointer; }
 
   ::-webkit-scrollbar{ display:none; }
 </style>
@@ -442,30 +536,52 @@
 <body>
 <div id="app">
 
-  <!-- ============ HOME SCREEN ============ -->
-  <section class="screen active" id="screen-home">
+  <!-- ============ LIBRARY: every saved document ============ -->
+  <section class="screen active" id="screen-docs">
     <div class="topbar">
       <div class="brand">
         <div class="brand-mark"></div>
         <div class="brand-name">Foldout</div>
       </div>
-      <button class="topbar-action" id="new-doc-btn">New</button>
+      <button class="topbar-action" id="signature-btn"><svg width="13" height="13" style="vertical-align:-2px; margin-right:5px;" viewBox="0 0 24 24" fill="none"><path d="M3 21C6 21 7 17 9.5 17C12 17 11 20 14 20C16 20 17 18.5 18 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14.5 4.5L19.5 9.5L11 18L6 18.5L6.5 13.5L14.5 4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Signature</button>
     </div>
-
     <div class="home-scroll">
-      <div class="doc-title-row">
-        <input class="doc-title-input" id="doc-title" value="Untitled scan" maxlength="40">
-      </div>
-      <div class="doc-sub"><span class="dot"></span><span id="page-count-label">0 pages · processed on-device</span></div>
-
+      <h1 class="lib-title">Your scans</h1>
+      <div class="lib-sub" id="lib-sub">Kept on this device</div>
       <div class="privacy-strip">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5V11C4 16 7.5 20.5 12 22C16.5 20.5 20 16 20 11V5L12 2Z" stroke="#7A93FF" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 12L11 14L15.5 9.5" stroke="#7A93FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <div class="privacy-strip-text"><b>Nothing leaves this device.</b> Scans, crop, and export all run locally — no account, no upload.</div>
       </div>
+      <div id="doc-list" class="doc-list"></div>
+      <div id="docs-empty" class="empty-state" style="display:none;">
+        <div class="empty-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M6 2H14L19 7V20C19 21.1 18.1 22 17 22H6C4.9 22 4 21.1 4 20V4C4 2.9 4.9 2 6 2Z" stroke="currentColor" stroke-width="1.6"/><path d="M14 2V7H19M8 13H15M8 17H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+        <h2>No scans yet</h2>
+        <p>Tap <b>New scan</b> to capture a document, a receipt or an ID card.</p>
+      </div>
+    </div>
+    <div class="bottombar">
+      <button class="btn btn-primary" id="new-scan-btn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 8C4 6.34315 5.34315 5 7 5H8.5L9.5 3H14.5L15.5 5H17C18.6569 5 20 6.34315 20 8V16C20 17.6569 18.6569 19 17 19H7C5.34315 19 4 17.6569 4 16V8Z" stroke="white" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" stroke="white" stroke-width="1.8"/></svg>New scan</button>
+    </div>
+  </section>
+
+  <!-- ============ DOCUMENT: one scan's pages ============ -->
+  <section class="screen" id="screen-home">
+    <div class="topbar">
+      <button class="icon-btn" id="doc-back" aria-label="all scans"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="brand-name">Document</div>
+      <button class="icon-btn" id="new-doc-btn" aria-label="document options"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></button>
+    </div>
+
+    <div class="home-scroll">
+      <div class="doc-title-row">
+        <input class="doc-title-input" id="doc-title" value="Untitled scan" maxlength="40" aria-label="document name">
+      </div>
+      <div class="doc-sub"><span class="dot"></span><span id="page-count-label">0 pages · processed on-device</span></div>
 
       <div id="empty-state" class="empty-state" style="display:flex;">
+        <div class="empty-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 8C4 6.34315 5.34315 5 7 5H8.5L9.5 3H14.5L15.5 5H17C18.6569 5 20 6.34315 20 8V16C20 17.6569 18.6569 19 17 19H7C5.34315 19 4 17.6569 4 16V8Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/></svg></div>
         <h2>No pages yet</h2>
-        <p>Capture a document to get started.</p>
+        <p>Tap <b>Scan page</b> below. Pages can be reordered, filtered, watermarked and signed.</p>
       </div>
 
       <div id="page-grid" class="page-grid" style="display:none;"></div>
@@ -490,6 +606,10 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="8.5" cy="9.5" r="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M21 15L16 10L5 21" stroke="currentColor" stroke-width="1.6"/></svg>
             Choose from Library
           </label>
+          <div class="scan-menu-item" id="id-card-item" role="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="2" stroke="currentColor" stroke-width="1.6"/><circle cx="8.5" cy="11" r="2" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 16C6 14.5 7 14 8.5 14S11 14.5 11.5 16M14 10H18.5M14 13H17.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <span>ID card<small>Front and back on one page, real size</small></span>
+          </div>
         </div>
       </div>
     </div>
@@ -502,6 +622,8 @@
   <!-- hidden native camera/file trigger -->
   <input type="file" id="camera-input" accept="image/*" capture="environment">
   <input type="file" id="gallery-input" accept="image/*">
+  <input type="file" id="sig-camera-input" class="sig-input" accept="image/*" capture="environment">
+  <input type="file" id="sig-gallery-input" class="sig-input" accept="image/*">
 
   <!-- ============ CAMERA SCREEN ============
        A live viewfinder: the page is outlined as soon as it is found, and
@@ -579,6 +701,7 @@
     <div class="editor-tabs">
       <button class="editor-tab active" id="tab-filters-btn">Filters</button>
       <button class="editor-tab" id="tab-watermark-btn">Watermark</button>
+      <button class="editor-tab" id="tab-sign-btn">Sign</button>
     </div>
     <div class="filter-preview" id="filter-stage">
       <img id="filter-preview-img" src="" alt="preview">
@@ -680,6 +803,30 @@
       </div>
     </div>
 
+    <div class="sign-panel" id="sign-panel">
+      <div id="sign-none">
+        <p class="wm-hint" style="margin:0 0 12px;">Sign on plain white paper and take a photo of it, or pick a picture of your signature. Foldout removes the paper and keeps the signature on this device, ready for any document.</p>
+        <div class="btn-row">
+          <label class="btn btn-secondary" for="sig-camera-input">Take photo</label>
+          <label class="btn btn-secondary" for="sig-gallery-input">Upload picture</label>
+        </div>
+      </div>
+      <div id="sign-have" style="display:none;">
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="sig-place">Add to this page</button>
+        </div>
+        <div class="wm-field" id="sig-size-field" style="margin-top:14px;">
+          <label>Size</label>
+          <div class="wm-slider-row">
+            <input type="range" id="sig-size" min="8" max="90" value="35">
+            <span class="wm-slider-value" id="sig-size-value">35%</span>
+          </div>
+          <div class="wm-hint">Drag on the page to move the signature.</div>
+        </div>
+        <button class="link-btn" id="sig-manage">Change saved signature</button>
+      </div>
+    </div>
+
     <div class="filter-footer">
       <button class="btn btn-primary" id="filter-confirm" style="width:100%;">Continue</button>
     </div>
@@ -697,21 +844,60 @@
     <div class="export-body">
       <div class="export-preview-stack" id="export-stack"></div>
 
-      <div class="export-option" id="export-pdf-opt">
-        <div class="eo-left">
-          <div class="eo-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 2H14L19 7V20C19 21.1046 18.1046 22 17 22H6C4.89543 22 4 21.1046 4 20V4C4 2.89543 4.89543 2 6 2Z" stroke="#ECE9E2" stroke-width="1.6"/><path d="M14 2V7H19" stroke="#ECE9E2" stroke-width="1.6"/></svg></div>
-          <div><div class="eo-title">Save as PDF</div><div class="eo-sub" id="pdf-sub">all pages, one file</div></div>
-        </div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6L15 12L9 18" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="seg" id="export-format">
+        <button data-v="pdf" class="on">PDF</button>
+        <button data-v="jpg">Images (JPG)</button>
       </div>
 
-      <div class="export-option" id="export-jpg-opt">
-        <div class="eo-left">
-          <div class="eo-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="#ECE9E2" stroke-width="1.6"/><circle cx="8.5" cy="9.5" r="1.5" stroke="#ECE9E2" stroke-width="1.4"/><path d="M21 15L16 10L5 21" stroke="#ECE9E2" stroke-width="1.6"/></svg></div>
-          <div><div class="eo-title">Save as images</div><div class="eo-sub" id="jpg-sub">one JPG per page</div></div>
+      <div class="opt-card" id="pdf-options">
+        <div class="opt-row">
+          <span>Page size</span>
+          <div class="seg small" id="opt-size">
+            <button data-v="a4" class="on">A4</button><button data-v="letter">Letter</button><button data-v="fit">Fit photo</button>
+          </div>
         </div>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6L15 12L9 18" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="opt-row">
+          <span>File size</span>
+          <div class="seg small" id="opt-quality">
+            <button data-v="best" class="on">Best quality</button><button data-v="small">Smaller</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span>Password</span>
+          <label class="switch">
+            <input type="checkbox" id="opt-lock">
+            <span class="track"><span class="thumb"></span></span>
+          </label>
+        </div>
+        <div class="pw-wrap" id="pw-wrap" hidden>
+          <div class="pw-field">
+            <input class="sheet-input" type="password" id="opt-password" placeholder="Password to open the PDF" autocomplete="new-password" maxlength="64">
+            <button class="pw-toggle" id="pw-toggle" type="button">Show</button>
+          </div>
+          <div class="wm-hint" style="margin-top:2px;">AES-256 encrypted. A forgotten password can't be recovered, so keep it somewhere safe.</div>
+        </div>
       </div>
+
+      <div class="opt-card" id="jpg-options" style="display:none;">
+        <div class="opt-row">
+          <span>File size</span>
+          <div class="seg small" id="opt-quality-jpg">
+            <button data-v="best" class="on">Best quality</button><button data-v="small">Smaller</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="export-summary" id="export-summary"></div>
+    </div>
+    <div class="bottombar">
+      <button class="btn btn-secondary" id="export-share">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 10.8L15.8 6.2M8.2 13.2L15.8 17.8" stroke="currentColor" stroke-width="1.8"/></svg>
+        Share
+      </button>
+      <button class="btn btn-primary" id="export-save">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3V15M12 15L8 11M12 15L16 11" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V17" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+        Save
+      </button>
     </div>
   </section>
 
@@ -732,6 +918,7 @@
 </div>
 
 <a class="download-link" id="download-link"></a>
+<div class="sheet-backdrop" id="sheet-backdrop" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <script>
 (function(){
   "use strict";
@@ -758,7 +945,12 @@
   let idCounter = 1;
 
   const els = {};
-  ["screen-home","screen-crop","screen-filter","screen-export",
+  ["screen-docs","screen-home","screen-crop","screen-filter","screen-export",
+   "signature-btn","lib-sub","doc-list","docs-empty","new-scan-btn","doc-back","id-card-item",
+   "sig-camera-input","sig-gallery-input","tab-sign-btn","sign-panel","sign-none","sign-have","sig-place",
+   "sig-size-field","sig-size","sig-size-value","sig-manage",
+   "export-format","pdf-options","jpg-options","opt-size","opt-quality","opt-quality-jpg","opt-lock","pw-wrap",
+   "opt-password","pw-toggle","export-summary","export-share","export-save","sheet-backdrop","sheet",
    "camera-input","gallery-input","scan-menu","add-page-btn","add-page-btn-label","export-btn","new-doc-btn",
    "doc-title","page-count-label","empty-state","page-grid","toast",
    "crop-img","crop-svg","crop-wrap","crop-stage","crop-magnifier","crop-confirm","crop-cancel","crop-reset","scan-beam",
@@ -773,7 +965,7 @@
    "wm-rotation-field","wm-rotation","wm-rotation-value",
    "wm-color-row","wm-color-custom",
    "fullscreen-viewer","fs-close","fs-viewer-stage","fs-viewer-img","fs-zoom-in","fs-zoom-out",
-   "export-back","export-stack","export-pdf-opt","export-jpg-opt","pdf-sub","jpg-sub",
+   "export-back","export-stack",
    "download-link"
   ].forEach(id => {
     const key = id.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
@@ -789,12 +981,77 @@
     document.getElementById(id).classList.add("active");
   }
 
-  function toast(msg){
-    els.toast.textContent = msg;
+  // toast("Saved") or toast("Page deleted", {action: "Undo", onAction}).
+  function toast(msg, opts = {}){
+    els.toast.textContent = "";
+    const text = document.createElement("span");
+    text.textContent = msg;
+    els.toast.appendChild(text);
+    if(opts.action){
+      const b = document.createElement("button");
+      b.className = "toast-action";
+      b.textContent = opts.action;
+      b.addEventListener("click", () => { els.toast.classList.remove("show"); opts.onAction(); });
+      els.toast.appendChild(b);
+    }
+    els.toast.classList.toggle("has-action", !!opts.action);
     els.toast.classList.add("show");
     clearTimeout(toast._t);
-    toast._t = setTimeout(()=> els.toast.classList.remove("show"), 1800);
+    toast._t = setTimeout(()=> els.toast.classList.remove("show"), opts.action ? 5000 : Math.max(1800, msg.length * 55));
   }
+
+  /* ---------- Sheets: small in-app dialogs ----------
+     sheet({title, message, html, input: {value, placeholder}, actions: [{label,
+     value, style: primary|danger|secondary, forInput, disabled}]}) resolves to
+     {value, input} or null when dismissed (tap outside, Back). An action with
+     forInput is a <label> for that file input, so it opens the camera or
+     picker straight from the tap. */
+  let sheetResolve = null;
+  function sheet(opts){
+    closeSheet(null);
+    const box = els.sheet;
+    box.innerHTML = `<div class="sheet-grip"></div>`
+      + (opts.title ? `<h3>${escapeHtml(opts.title)}</h3>` : "")
+      + (opts.message ? `<p>${escapeHtml(opts.message)}</p>` : "")
+      + (opts.html || "")
+      + (opts.input ? `<input class="sheet-input" id="sheet-input">` : "")
+      + `<div class="sheet-actions"></div>`;
+    const input = box.querySelector("#sheet-input");
+    if(input){
+      input.value = opts.input.value || "";
+      input.placeholder = opts.input.placeholder || "";
+      input.maxLength = opts.input.maxlength || 60;
+    }
+    const acts = box.querySelector(".sheet-actions");
+    let primary = null;
+    for(const a of opts.actions || []){
+      const el = document.createElement(a.forInput ? "label" : "button");
+      el.className = "btn " + ({ primary: "btn-primary", danger: "btn-danger" }[a.style] || "btn-secondary");
+      el.textContent = a.label;
+      if(a.forInput) el.htmlFor = a.forInput;
+      if(a.disabled){ el.disabled = true; el.style.opacity = .4; el.style.pointerEvents = "none"; }
+      el.addEventListener("click", () => closeSheet({ value: a.value, input: input ? input.value : "" }));
+      if(a.style === "primary" && !primary) primary = el;
+      acts.appendChild(el);
+    }
+    if(input){
+      input.addEventListener("keydown", e => { if(e.key === "Enter" && primary) primary.click(); });
+      setTimeout(() => { input.focus(); input.select(); }, 120);
+    }
+    els.sheetBackdrop.hidden = false;
+    requestAnimationFrame(() => els.sheetBackdrop.classList.add("show"));
+    return new Promise(res => { sheetResolve = res; });
+  }
+  function sheetOpen(){ return !els.sheetBackdrop.hidden; }
+  function closeSheet(result){
+    if(els.sheetBackdrop.hidden) return;
+    const done = sheetResolve;
+    sheetResolve = null;
+    els.sheetBackdrop.classList.remove("show");
+    els.sheetBackdrop.hidden = true;
+    if(done) done(result);
+  }
+  els.sheetBackdrop.addEventListener("click", e => { if(e.target === els.sheetBackdrop) closeSheet(null); });
 
   /* ============================================================
      HOME SCREEN RENDERING
@@ -809,10 +1066,18 @@
     return String(text).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   }
 
+  // What is drawn over a page (watermark, signature): the key its cached thumbnail is kept under.
+  function overlayKey(page){
+    const sig = page.signature;
+    return page.dataUrl.length + ":" + page.dataUrl.slice(-32) + "::" + JSON.stringify(resolveWatermarkForPage(page))
+      + "::" + (sig ? [sig.x, sig.y, sig.w, sig.src.length].join(",") : "");
+  }
+  function hasOverlay(page){ return watermarkActive(resolveWatermarkForPage(page)) || !!page.signature; }
+
   async function getPageThumbSrc(page){
     const wm = resolveWatermarkForPage(page);
-    if(!watermarkActive(wm)) return page.dataUrl;
-    const cacheKey = page.dataUrl + "::" + JSON.stringify(wm);
+    if(!hasOverlay(page)) return page.dataUrl;
+    const cacheKey = overlayKey(page);
     if(page._thumbCacheKey === cacheKey) return page._thumbCacheUrl;
     const img = await loadImg(page.dataUrl);
     // A grid thumbnail is a couple of hundred pixels wide, so there is no
@@ -824,7 +1089,8 @@
     canvas.height = Math.round(img.naturalHeight * scale);
     const ctx = canvas.getContext("2d");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    drawWatermarkOnCanvas(ctx, canvas.width, canvas.height, wm);
+    if(watermarkActive(wm)) drawWatermarkOnCanvas(ctx, canvas.width, canvas.height, wm);
+    if(page.signature) drawSignatureOnCanvas(ctx, canvas.width, canvas.height, page.signature, await sigImageLoaded(page.signature.src));
     const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
     page._thumbCacheKey = cacheKey;
     page._thumbCacheUrl = dataUrl;
@@ -850,9 +1116,8 @@
     els.pageGrid.innerHTML = "";
 
     state.pages.forEach((p, i) => {
-      const wm = resolveWatermarkForPage(p);
-      const hasWm = watermarkActive(wm);
-      const cacheKey = p.dataUrl + "::" + JSON.stringify(wm);
+      const hasWm = hasOverlay(p);
+      const cacheKey = overlayKey(p);
       const initialSrc = (hasWm && p._thumbCacheKey === cacheKey) ? p._thumbCacheUrl : p.dataUrl;
 
       const card = document.createElement("div");
@@ -867,6 +1132,9 @@
           <button data-act="filter" aria-label="edit filter">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M4 12H7M17 12H20M12 4V7M12 17V20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           </button>
+          <button data-act="sign" aria-label="sign page">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M14.5 4.5L19.5 9.5L11 18L6 18.5L6.5 13.5L14.5 4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 21H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
           <button data-act="watermark" aria-label="edit watermark">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3C12 3 6 10.5 6 15C6 18.3137 8.68629 21 12 21C15.3137 21 18 18.3137 18 15C18 10.5 12 3 12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
           </button>
@@ -880,6 +1148,7 @@
       card.querySelectorAll("button").forEach(btn=>{
         btn.addEventListener("click", ()=> handleCardAction(p.id, btn.dataset.act));
       });
+      card.querySelector(".thumb-wrap").addEventListener("click", () => handleCardAction(p.id, "filter"));
       els.pageGrid.appendChild(card);
 
       if(hasWm && initialSrc !== (p._thumbCacheUrl)){
@@ -895,9 +1164,12 @@
     const idx = state.pages.findIndex(p=>p.id===pageId);
     if(idx === -1) return;
     if(act === "delete"){
-      state.pages.splice(idx,1);
+      const [removed] = state.pages.splice(idx,1);
       renderHome();
-      toast("Page deleted");
+      toast("Page deleted", { action: "Undo", onAction: () => {
+        state.pages.splice(Math.min(idx, state.pages.length), 0, removed);
+        renderHome();
+      }});
     } else if(act === "left" && idx>0){
       [state.pages[idx-1], state.pages[idx]] = [state.pages[idx], state.pages[idx-1]];
       renderHome();
@@ -907,22 +1179,13 @@
     } else if(act === "filter"){
       state.editingPageId = pageId;
       openFilterScreen(state.pages[idx].dataUrlRaw || state.pages[idx].dataUrl, state.pages[idx].filter);
-    } else if(act === "watermark"){
+    } else if(act === "watermark" || act === "sign"){
       state.editingPageId = pageId;
       openFilterScreen(state.pages[idx].dataUrlRaw || state.pages[idx].dataUrl, state.pages[idx].filter);
-      setFilterTab("watermark");
+      setFilterTab(act);
     }
   }
 
-  els.newDocBtn.addEventListener("click", ()=>{
-    if(state.pages.length && !confirm("Start a new document? Current pages will be cleared.")) return;
-    state.pages = [];
-    state.watermark = {
-      text:"", style:"diagonal", font:"sans", size:60, opacity:25, color:"#8A8F98"
-    };
-    els.docTitle.value = "Untitled scan";
-    renderHome();
-  });
 
   els.addPageBtn.addEventListener("click", (e)=>{
     e.stopPropagation();
@@ -1050,6 +1313,7 @@
   function onPhotoPicked(e){
     const file = e.target.files[0];
     if(!file) return;
+    endIdCard();
     loadIntoCropper(file);
   }
   els.cameraInput.addEventListener("change", onPhotoPicked);
@@ -1068,6 +1332,7 @@
   // looks in a row, so a page the camera was sure of (and took by itself)
   // is cropped straight away even if this one look is less certain.
   function loadIntoCropper(file, hint){
+    state.pendingPhysical = null;
     if(!loadingFromQueue) scanQueue = [];
     loadingFromQueue = false;
     newPageTurns = 0;
@@ -2066,6 +2331,7 @@
 
   function closeCamera(){
     stopCameraStream();
+    endIdCard();
     showScreen("screen-home");
   }
   els.camClose.addEventListener("click", closeCamera);
@@ -2253,6 +2519,7 @@
     if(liveCameraFailed) return; // the label opens the camera input as normal
     e.preventDefault();
     els.scanMenu.hidden = true;
+    endIdCard();
     if(appScanner){ scanQueue = []; window.FoldoutAndroid.scanDocument(); return; }
     openLiveCamera();
   });
@@ -2278,7 +2545,7 @@
     appScanner = false;
     openLiveCamera();
   };
-  window.foldoutScanCancelled = function(){};
+  window.foldoutScanCancelled = function(){ endIdCard(); };
   window.foldoutScanFailed = function(){ toast("Couldn't save the scanned pages"); };
   window.foldoutScanDropped = function(n){ toast(`${n} scanned page${n > 1 ? "s" : ""} couldn't be saved`); };
 
@@ -2510,10 +2777,17 @@
 
   els.cropReset.addEventListener("click", initCropOverlay);
   els.cropCancel.addEventListener("click", ()=> {
+    if(idCard.active){ endIdCard(); scanQueue = []; toast("ID card cancelled"); showScreen("screen-home"); return; }
     if(scanQueue.length){
-      if(!confirm(`Skip page ${scanPosition()} of ${scanTotal}? The other scanned pages are kept.`)) return;
-      toast(`Page ${scanPosition()} skipped`);
-      nextScanned();
+      sheet({
+        title: `Skip page ${scanPosition()} of ${scanTotal}?`,
+        message: "The other scanned pages are kept.",
+        actions: [{ label: "Skip this page", value: "skip", style: "danger" }, { label: "Keep it", value: null }],
+      }).then(r => {
+        if(!r || r.value !== "skip") return;
+        toast(`Page ${scanPosition()} skipped`);
+        nextScanned();
+      });
       return;
     }
     showScreen("screen-home");
@@ -2619,6 +2893,7 @@
 
     setTimeout(()=>{
       const canvas = warpPerspective(capturedImg, quadNatural, outW, outH);
+      if(idCard.active){ idCardGot(canvas); return; }
       state.pendingWarped = canvas.toDataURL("image/jpeg", 0.92);
       openFilterScreen(state.pendingWarped, "enhance");
     }, 260); // let the scan-beam animation play
@@ -2698,6 +2973,7 @@
 
   function loadWatermarkDraftForCurrentPage(){
     const existingPage = state.editingPageId ? state.pages.find(p=>p.id===state.editingPageId) : null;
+    sigDraft = existingPage && existingPage.signature ? {...existingPage.signature} : null;
     if(existingPage && existingPage.watermarkOverride){
       wmDraft = {...existingPage.watermarkOverride};
       wmApplyToAll = false;
@@ -2708,13 +2984,16 @@
   }
 
   function setFilterTab(tab){
-    const isFilters = tab === "filters";
-    els.tabFiltersBtn.classList.toggle("active", isFilters);
-    els.tabWatermarkBtn.classList.toggle("active", !isFilters);
-    els.filterRail.style.display = isFilters ? "flex" : "none";
-    els.watermarkPanel.style.display = isFilters ? "none" : "block";
+    els.tabFiltersBtn.classList.toggle("active", tab === "filters");
+    els.tabWatermarkBtn.classList.toggle("active", tab === "watermark");
+    els.tabSignBtn.classList.toggle("active", tab === "sign");
+    els.filterRail.style.display = tab === "filters" ? "flex" : "none";
+    els.watermarkPanel.style.display = tab === "watermark" ? "block" : "none";
+    els.signPanel.style.display = tab === "sign" ? "block" : "none";
+    if(tab === "sign") syncSignUI();
     updatePanEnabledForContext();
   }
+  els.tabSignBtn.addEventListener("click", () => setFilterTab("sign"));
   els.tabFiltersBtn.addEventListener("click", () => setFilterTab("filters"));
   els.tabWatermarkBtn.addEventListener("click", () => setFilterTab("watermark"));
 
@@ -2790,6 +3069,7 @@
       p.dataUrl = finalDataUrl;
       p.dataUrlRaw = filterSourceDataUrl; // it may have been turned
       p.filter = selectedFilter;
+      p.signature = sigDraft ? {...sigDraft} : null;
       p.watermarkOverride = watermarkOverride;
     } else {
       const newPage = {
@@ -2797,8 +3077,11 @@
         dataUrl: finalDataUrl,
         dataUrlRaw: filterSourceDataUrl,
         filter: selectedFilter,
-        watermarkOverride: watermarkOverride
+        watermarkOverride: watermarkOverride,
+        signature: sigDraft ? {...sigDraft} : null,
+        physical: state.pendingPhysical || null,
       };
+      state.pendingPhysical = null;
       state.pages.push(newPage);
       state.editingPageId = newPage.id; // so further jumps update this page in place, not duplicate it
     }
@@ -2968,13 +3251,14 @@
     const baseCanvas = fullFilterCanvas(selectedFilter);
     if(!baseCanvas) return;
     let outCanvas = baseCanvas;
-    if(watermarkActive(wmDraft)){
+    if(watermarkActive(wmDraft) || sigDraft){
       outCanvas = document.createElement("canvas");
       outCanvas.width = baseCanvas.width;
       outCanvas.height = baseCanvas.height;
       const ctx = outCanvas.getContext("2d");
       ctx.drawImage(baseCanvas, 0, 0);
-      drawWatermarkOnCanvas(ctx, outCanvas.width, outCanvas.height, wmDraft);
+      if(watermarkActive(wmDraft)) drawWatermarkOnCanvas(ctx, outCanvas.width, outCanvas.height, wmDraft);
+      if(sigDraft) drawSignatureOnCanvas(ctx, outCanvas.width, outCanvas.height, sigDraft, sigImage(sigDraft.src));
     }
     els.filterPreviewImg.src = outCanvas.toDataURL("image/jpeg", 0.9);
   }
@@ -2983,8 +3267,11 @@
   // normally pans the zoomed-in view, so while in custom+watermark mode
   // we redirect single-finger drags to repositioning instead (pinch
   // still zooms as usual, for checking placement up close).
+  function isSignDragContext(){
+    return els.signPanel.style.display === "block" && !!sigDraft;
+  }
   function isCustomDragContext(){
-    return els.watermarkPanel.style.display !== "none" && wmDraft && wmDraft.style === "custom";
+    return isSignDragContext() || (els.watermarkPanel.style.display !== "none" && wmDraft && wmDraft.style === "custom");
   }
   function updatePanEnabledForContext(){
     if(filterZoomCtrl) filterZoomCtrl.setPanEnabled(!isCustomDragContext());
@@ -2995,6 +3282,12 @@
     if(rect.width === 0 || rect.height === 0) return;
     let fx = (e.clientX - rect.left) / rect.width;
     let fy = (e.clientY - rect.top) / rect.height;
+    if(isSignDragContext()){
+      sigDraft.x = Math.max(0, Math.min(1, fx));
+      sigDraft.y = Math.max(0, Math.min(1, fy));
+      renderCombinedPreview();
+      return;
+    }
     wmDraft.customX = Math.max(0, Math.min(1, fx));
     wmDraft.customY = Math.max(0, Math.min(1, fy));
     renderCombinedPreview();
@@ -3148,6 +3441,13 @@
 
   els.filterBack.addEventListener("click", ()=>{
     if(turning) return;
+    if(!state.editingPageId && state.pendingPhysical){
+      sheet({
+        title: "Discard this ID card page?",
+        actions: [{ label: "Discard", value: "yes", style: "danger" }, { label: "Keep editing", value: null }],
+      }).then(r => { if(r && r.value === "yes"){ state.pendingPhysical = null; showScreen("screen-home"); } });
+      return;
+    }
     if(state.editingPageId) showScreen("screen-home");
     else showScreen("screen-crop");
   });
@@ -3167,6 +3467,322 @@
   });
 
   /* ============================================================
+     SIGNATURE
+     A photo or picture of a signature on white paper is turned into ink on
+     a transparent background and kept on this device ("signature"). On a
+     page it is placed like the watermark: drawn over the page at export,
+     so it can be moved, resized or removed later. Each placement keeps its
+     own copy, so replacing the saved signature never changes pages that
+     were already signed.
+  ============================================================ */
+  let savedSignature = null; // PNG data URL
+  let sigDraft = null;       // the open page's {src, x, y, w}: centre and width as fractions of the page
+  const sigImages = new Map();
+  function sigImage(src){
+    let img = sigImages.get(src);
+    if(!img){
+      img = new Image();
+      img.onload = () => renderCombinedPreview();
+      img.src = src;
+      sigImages.set(src, img);
+    }
+    return img;
+  }
+  async function sigImageLoaded(src){
+    const img = sigImage(src);
+    if(!(img.complete && img.naturalWidth)){
+      await new Promise(res => { img.addEventListener("load", res, { once: true }); img.addEventListener("error", res, { once: true }); });
+    }
+    return img;
+  }
+  function drawSignatureOnCanvas(ctx, W, H, sig, img){
+    if(!sig || !img || !img.naturalWidth) return;
+    const w = sig.w * W, h = w * img.naturalHeight / img.naturalWidth;
+    ctx.drawImage(img, sig.x * W - w/2, sig.y * H - h/2, w, h);
+  }
+  async function loadSignature(){
+    try{ const s = await store.get("signature"); savedSignature = (s && s.dataUrl) || null; }catch(_){}
+    syncSignUI();
+  }
+
+  // Ink: pixels clearly darker than the paper around them. The paper's
+  // brightness comes from a heavily blurred copy, so shade and uneven light
+  // across the sheet don't count as ink.
+  async function processSignature(file){
+    const url = URL.createObjectURL(file);
+    try{
+      const img = await loadImg(url);
+      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const W = Math.max(1, Math.round(img.naturalWidth * s)), H = Math.max(1, Math.round(img.naturalHeight * s));
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); // a transparent PNG counts as white paper
+      ctx.drawImage(img, 0, 0, W, H);
+      const small = document.createElement("canvas");
+      small.width = Math.max(4, Math.round(W / 24)); small.height = Math.max(4, Math.round(H / 24));
+      const sctx = small.getContext("2d");
+      sctx.imageSmoothingQuality = "high";
+      sctx.drawImage(c, 0, 0, small.width, small.height);
+      const bg = document.createElement("canvas");
+      bg.width = W; bg.height = H;
+      const bctx = bg.getContext("2d", { willReadFrequently: true });
+      bctx.imageSmoothingQuality = "high";
+      bctx.drawImage(small, 0, 0, W, H);
+      const data = ctx.getImageData(0, 0, W, H), px = data.data, paperPx = bctx.getImageData(0, 0, W, H).data;
+      const N = W * H, alpha = new Float32Array(N), veryDark = new Uint8Array(N);
+      for(let i = 0, p = 0; p < N; i += 4, p++){
+        const lum = 0.299*px[i] + 0.587*px[i+1] + 0.114*px[i+2];
+        const paper = 0.299*paperPx[i] + 0.587*paperPx[i+1] + 0.114*paperPx[i+2];
+        const ink = (paper - lum) / Math.max(60, paper);
+        veryDark[p] = lum < 90 ? 1 : 0;
+        alpha[p] = paper < 80 ? 0 : Math.max(0, Math.min(1, (ink - 0.14) / 0.22)); // paper < 80: a dark desk
+      }
+      // Pen strokes are thin. A dark area that fills a whole box around a
+      // pixel (the desk beside the sheet, a shadow) is not ink: it is
+      // removed, along with a box's width around it.
+      const R = Math.max(6, Math.round(Math.max(W, H) / 110)), box = (2*R + 1) * (2*R + 1);
+      const sat = (mask) => { // summed-area table of a 0/1 mask
+        const t = new Uint32Array((W + 1) * (H + 1));
+        for(let y = 0; y < H; y++){
+          let run = 0;
+          for(let x = 0; x < W; x++){ run += mask(y*W + x); t[(y+1)*(W+1) + x + 1] = t[y*(W+1) + x + 1] + run; }
+        }
+        return t;
+      };
+      const boxSum = (t, x, y) => {
+        const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(W, x + R + 1), y1 = Math.min(H, y + R + 1);
+        return t[y1*(W+1) + x1] - t[y0*(W+1) + x1] - t[y1*(W+1) + x0] + t[y0*(W+1) + x0];
+      };
+      const darkT = sat(p => alpha[p] > 0.35 || veryDark[p] ? 1 : 0);
+      const blob = new Uint8Array(N);
+      for(let y = 0; y < H; y++) for(let x = 0; x < W; x++) if(boxSum(darkT, x, y) > box * 0.75) blob[y*W + x] = 1;
+      const blobT = sat(p => blob[p]);
+      const rows = new Uint32Array(H), cols = new Uint32Array(W);
+      let inked = 0;
+      for(let y = 0, p = 0, i = 0; y < H; y++){
+        for(let x = 0; x < W; x++, p++, i += 4){
+          const a = alpha[p] > 0 && boxSum(blobT, x, y) > 0 ? 0 : alpha[p];
+          px[i+3] = Math.round(a * 255);
+          px[i] *= 0.75; px[i+1] *= 0.75; px[i+2] *= 0.75; // a little darker, so a ballpoint reads clearly
+          if(a > 0.35){ rows[y]++; cols[x]++; inked++; }
+        }
+      }
+      if(inked < 150) return null;
+      // The box around the ink, ignoring the faintest 0.4% at each side (specks).
+      const span = (counts) => {
+        const cut = inked * 0.004;
+        let lo = 0, hi = counts.length - 1, acc = 0;
+        while(lo < hi && (acc += counts[lo]) <= cut) lo++;
+        acc = 0;
+        while(hi > lo && (acc += counts[hi]) <= cut) hi--;
+        return [lo, hi];
+      };
+      let [x0, x1] = span(cols), [y0, y1] = span(rows);
+      if(x1 - x0 < 30 || y1 - y0 < 10) return null;
+      const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.04) + 4;
+      x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+      x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
+      ctx.putImageData(data, 0, 0);
+      const k = Math.min(1, 900 / (x1 - x0 + 1));
+      const out = document.createElement("canvas");
+      out.width = Math.round((x1 - x0 + 1) * k); out.height = Math.round((y1 - y0 + 1) * k);
+      const octx = out.getContext("2d");
+      octx.imageSmoothingQuality = "high";
+      octx.drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, out.width, out.height);
+      return out.toDataURL("image/png");
+    }finally{
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  const SIG_CAPTURE = [
+    { label: "Take photo", forInput: "sig-camera-input", style: "primary" },
+    { label: "Upload picture", forInput: "sig-gallery-input" },
+  ];
+  async function onSignaturePicked(input){
+    const file = input.files[0];
+    input.value = "";
+    if(!file) return;
+    toast("Reading signature…");
+    const dataUrl = await processSignature(file).catch(() => null);
+    if(!dataUrl){
+      sheet({
+        title: "No signature found",
+        message: "Sign with a dark pen on plain white paper, hold the phone close so the signature fills most of the photo, and try again.",
+        actions: [...SIG_CAPTURE, { label: "Cancel", value: null }],
+      });
+      return;
+    }
+    const r = await sheet({
+      title: "Your signature",
+      message: "The paper is removed. It's kept on this device, ready to place on any page.",
+      html: `<div class="sig-box"><img src="${dataUrl}" alt="signature"></div>`,
+      actions: [{ label: "Save signature", value: "save", style: "primary" }, { label: "Try another photo", forInput: "sig-camera-input" }, { label: "Cancel", value: null }],
+    });
+    if(!r || r.value !== "save") return;
+    savedSignature = dataUrl;
+    try{ await store.put("signature", { dataUrl }); }catch(_){}
+    toast("Signature saved");
+    // Saved from a page's Sign tab: put it on that page straight away.
+    if(document.querySelector(".screen.active").id === "screen-filter" && els.signPanel.style.display === "block"){
+      placeSignature();
+    }
+    syncSignUI();
+  }
+  els.sigCameraInput.addEventListener("change", () => onSignaturePicked(els.sigCameraInput));
+  els.sigGalleryInput.addEventListener("change", () => onSignaturePicked(els.sigGalleryInput));
+
+  async function manageSignature(){
+    if(!savedSignature){
+      await sheet({
+        title: "Add your signature",
+        message: "Sign on plain white paper and take a photo of it, or pick a picture of your signature. Foldout removes the paper and keeps the signature on this device.",
+        actions: [...SIG_CAPTURE, { label: "Cancel", value: null }],
+      });
+      return;
+    }
+    const r = await sheet({
+      title: "Your signature",
+      message: "Kept on this device. To sign a page, open it and use the Sign tab.",
+      html: `<div class="sig-box"><img src="${savedSignature}" alt="signature"></div>`,
+      actions: [
+        { label: "Take a new photo", forInput: "sig-camera-input" },
+        { label: "Upload a new picture", forInput: "sig-gallery-input" },
+        { label: "Delete signature", value: "delete", style: "danger" },
+      ],
+    });
+    if(!r || r.value !== "delete") return;
+    const sure = await sheet({
+      title: "Delete your signature?",
+      message: "Pages you already signed keep their signature.",
+      actions: [{ label: "Delete", value: "delete", style: "danger" }, { label: "Cancel", value: null }],
+    });
+    if(!sure || sure.value !== "delete") return;
+    savedSignature = null;
+    try{ await store.del("signature"); }catch(_){}
+    syncSignUI();
+    toast("Signature deleted");
+  }
+  els.signatureBtn.addEventListener("click", manageSignature);
+  els.sigManage.addEventListener("click", manageSignature);
+
+  function placeSignature(){
+    if(!savedSignature) return;
+    sigDraft = { src: savedSignature, x: 0.7, y: 0.85, w: 0.35 };
+    syncSignUI();
+    renderCombinedPreview();
+    updatePanEnabledForContext();
+  }
+  function syncSignUI(){
+    const have = !!(savedSignature || sigDraft);
+    els.signNone.style.display = have ? "none" : "block";
+    els.signHave.style.display = have ? "block" : "none";
+    els.sigPlace.textContent = sigDraft ? "Remove from this page" : "Add to this page";
+    els.sigPlace.className = "btn " + (sigDraft ? "btn-secondary" : "btn-primary");
+    els.sigSizeField.style.display = sigDraft ? "block" : "none";
+    if(sigDraft){
+      els.sigSize.value = Math.round(sigDraft.w * 100);
+      els.sigSizeValue.textContent = Math.round(sigDraft.w * 100) + "%";
+    }
+  }
+  els.sigPlace.addEventListener("click", () => {
+    if(sigDraft){
+      sigDraft = null;
+      syncSignUI();
+      renderCombinedPreview();
+      updatePanEnabledForContext();
+    } else if(savedSignature){
+      placeSignature();
+    } else {
+      manageSignature();
+    }
+  });
+  els.sigSize.addEventListener("input", () => {
+    if(!sigDraft) return;
+    sigDraft.w = els.sigSize.value / 100;
+    els.sigSizeValue.textContent = els.sigSize.value + "%";
+    renderCombinedPreview();
+  });
+
+  /* ============================================================
+     ID CARD
+     Front, then back (or both in one go of the app's scanner), each
+     straightened as usual, then put on one A4 sheet at the card's real
+     size (85.6 × 54 mm), ready to print or send as an ID copy.
+  ============================================================ */
+  const idCard = { active: false, parts: [] };
+  const CARD_MM = { w: 85.6, h: 53.98 };
+  function endIdCard(){ idCard.active = false; idCard.parts = []; }
+  function captureForIdCard(){
+    if(appScanner){ scanQueue = []; window.FoldoutAndroid.scanDocument(); return; }
+    openCamera().then(ok => { if(!ok){ endIdCard(); toast("Camera unavailable"); } });
+  }
+  els.idCardItem.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    els.scanMenu.hidden = true;
+    state.editingPageId = null;
+    const r = await sheet({
+      title: "Scan an ID card",
+      message: "Scan the front first, then the back. Both go on one A4 page at the card's real size, ready to print.",
+      actions: [{ label: "Scan the front", value: "go", style: "primary" }, { label: "Cancel", value: null }],
+    });
+    if(!r || r.value !== "go") return;
+    idCard.active = true;
+    idCard.parts = [];
+    toast("Front of the card");
+    captureForIdCard();
+  });
+  function idCardGot(canvas){
+    idCard.parts.push(canvas);
+    if(idCard.parts.length >= 2){ finishIdCard(); return; }
+    if(scanQueue.length){ nextScanned(); return; } // the scanner gave both sides at once
+    showScreen("screen-home");
+    sheet({
+      title: "Front done",
+      message: "Now turn the card over and scan the back.",
+      actions: [{ label: "Scan the back", value: "go", style: "primary" }, { label: "Use the front only", value: "one" }, { label: "Cancel", value: null }],
+    }).then(r => {
+      if(!r || !r.value){ endIdCard(); return; }
+      if(r.value === "one"){ finishIdCard(); return; }
+      toast("Back of the card");
+      captureForIdCard();
+    });
+  }
+  function finishIdCard(){
+    const DPI = 200, px = mm => Math.round(mm / 25.4 * DPI);
+    const sheetCanvas = document.createElement("canvas");
+    sheetCanvas.width = px(210); sheetCanvas.height = px(297);
+    const ctx = sheetCanvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, sheetCanvas.width, sheetCanvas.height);
+    ctx.imageSmoothingQuality = "high";
+    const cw = px(CARD_MM.w), ch = px(CARD_MM.h);
+    idCard.parts.slice(0, 2).forEach((part, i) => {
+      let src = part;
+      if(part.height > part.width){ // cards are landscape: a portrait capture is turned
+        src = document.createElement("canvas");
+        src.width = part.height; src.height = part.width;
+        const r = src.getContext("2d");
+        r.translate(src.width, 0); r.rotate(Math.PI/2); r.drawImage(part, 0, 0);
+      }
+      const k = Math.min(cw / src.width, ch / src.height);
+      const w = src.width * k, h = src.height * k;
+      const top = px(45) + i * (ch + px(25));
+      const x = (sheetCanvas.width - w) / 2, y = top + (ch - h) / 2;
+      ctx.drawImage(src, x, y, w, h);
+      ctx.strokeStyle = "#d0d0d0";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
+    });
+    endIdCard();
+    scanQueue = [];
+    state.pendingPhysical = { w: 210, h: 297 };
+    state.pendingWarped = sheetCanvas.toDataURL("image/jpeg", 0.92);
+    openFilterScreen(state.pendingWarped, "original");
+  }
+
+  /* ============================================================
      EXPORT SCREEN
   ============================================================ */
   function resolveWatermarkForPage(page){
@@ -3175,10 +3791,7 @@
 
   els.exportBtn.addEventListener("click", ()=>{
     if(state.pages.length===0) return;
-    const wmOn = state.pages.some(p => watermarkActive(resolveWatermarkForPage(p)));
-    const wmTag = wmOn ? " · watermarked" : "";
-    els.pdfSub.textContent = `${state.pages.length} page${state.pages.length>1?"s":""} · one file${wmTag}`;
-    els.jpgSub.textContent = `${state.pages.length} file${state.pages.length>1?"s":""}, saved one by one${wmTag}`;
+    syncExportUI();
     renderExportStack();
     showScreen("screen-export");
   });
@@ -3250,13 +3863,14 @@
     const img = await loadImg(page.dataUrl);
     const w = img.naturalWidth, h = img.naturalHeight;
     const wm = resolveWatermarkForPage(page);
-    if(!watermarkActive(wm)) return { dataUrl: page.dataUrl, w, h };
+    if(!hasOverlay(page)) return { dataUrl: page.dataUrl, w, h };
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(img, 0, 0);
-    drawWatermarkOnCanvas(ctx, w, h, wm);
+    if(watermarkActive(wm)) drawWatermarkOnCanvas(ctx, w, h, wm);
+    if(page.signature) drawSignatureOnCanvas(ctx, w, h, page.signature, await sigImageLoaded(page.signature.src));
     return { dataUrl: canvas.toDataURL("image/jpeg", 0.92), w, h };
   }
 
@@ -3300,51 +3914,146 @@
     return out + " ET";
   }
 
-  function buildPdf(pages){ // pages: [{bytes, w, h, lines?}]
+  /* ---------- PDF password: AES-256 (PDF 2.0 standard security, revision 6) ----------
+     The file key is random; it is stored twice, wrapped with keys derived
+     from the password (U/UE to open, O/OE as owner: the same password), and
+     every stream is AES-256-CBC encrypted with it. WebCrypto does the AES
+     and SHA work, so nothing is added to the page. */
+  const pdfCrypto = (() => {
     const enc = new TextEncoder();
-    const parts = [];
-    const offsets = [];
-    let pos = 0;
-    const push = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); pos += b.length; };
-    const obj = (id, writeBody) => { offsets[id] = pos; push(`${id} 0 obj\n`); writeBody(); push("\nendobj\n"); };
+    const cat = (...arrs) => {
+      const out = new Uint8Array(arrs.reduce((n, a) => n + a.length, 0));
+      let o = 0;
+      for(const a of arrs){ out.set(a, o); o += a.length; }
+      return out;
+    };
+    const rand = n => crypto.getRandomValues(new Uint8Array(n));
+    const hex = b => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+    // AES-CBC; with pad false the data is a multiple of 16 bytes and the
+    // padding block WebCrypto always adds is dropped (CBC leaves the rest as is).
+    async function aesCbc(keyBytes, iv, data, pad){
+      const key = await crypto.subtle.importKey("raw", keyBytes, "AES-CBC", false, ["encrypt"]);
+      const out = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv }, key, data));
+      return pad ? out : out.slice(0, data.length);
+    }
+    const sha = async (alg, data) => new Uint8Array(await crypto.subtle.digest(alg, data));
+    // ISO 32000-2, algorithm 2.B: the password hash for revision 6.
+    async function hash(pw, salt, udata){
+      let K = await sha("SHA-256", cat(pw, salt, udata));
+      for(let round = 0; ; round++){
+        const block = cat(pw, K, udata);
+        const K1 = new Uint8Array(block.length * 64);
+        for(let i = 0; i < 64; i++) K1.set(block, i * block.length);
+        const E = await aesCbc(K.slice(0, 16), K.slice(16, 32), K1, false);
+        let sum = 0;
+        for(let i = 0; i < 16; i++) sum += E[i];
+        K = await sha(["SHA-256", "SHA-384", "SHA-512"][sum % 3], E);
+        if(round >= 63 && E[E.length - 1] <= round - 31) break;
+      }
+      return K.slice(0, 32);
+    }
+    async function encryptor(password){
+      const pw = enc.encode(password.normalize("NFKC")).slice(0, 127);
+      const none = new Uint8Array(0), zeroIv = new Uint8Array(16);
+      const fileKey = rand(32);
+      const uvs = rand(8), uks = rand(8), ovs = rand(8), oks = rand(8);
+      const U = cat(await hash(pw, uvs, none), uvs, uks);
+      const UE = await aesCbc(await hash(pw, uks, none), zeroIv, fileKey, false);
+      const O = cat(await hash(pw, ovs, U), ovs, oks);
+      const OE = await aesCbc(await hash(pw, oks, U), zeroIv, fileKey, false);
+      const P = -4; // every permission: printing, copying, editing
+      const perms = new Uint8Array(16);
+      new DataView(perms.buffer).setInt32(0, P, true);
+      perms.set([0xff, 0xff, 0xff, 0xff], 4);
+      perms.set(enc.encode("Tadb"), 8);
+      perms.set(rand(4), 12);
+      const Perms = await aesCbc(fileKey, zeroIv, perms, false); // one block: ECB
+      return {
+        dict: `<< /Filter /Standard /V 5 /R 6 /Length 256 /CF << /StdCF << /AuthEvent /DocOpen /CFM /AESV3 /Length 32 >> >> /StmF /StdCF /StrF /StdCF /O <${hex(O)}> /U <${hex(U)}> /OE <${hex(OE)}> /UE <${hex(UE)}> /P ${P} /Perms <${hex(Perms)}> /EncryptMetadata true >>`,
+        stream: async data => { const iv = rand(16); return cat(iv, await aesCbc(fileKey, iv, data, true)); },
+      };
+    }
+    return { encryptor, hex, rand };
+  })();
 
-    const PW = 595.28, PH = 841.89;   // A4 in points
-    const M = 22.68;                  // 8 mm
+  /* ---------- The PDF itself ----------
+     Page size: A4 or Letter (turned to landscape for landscape pages, the
+     scan centred inside an 8 mm margin) or "fit": the page is the photo's
+     own shape. A page with a real size (an ID card sheet) is printed at
+     that size. With a password every stream is encrypted. */
+  const PAGE_SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
+  const MM = 72 / 25.4;
+  async function buildPdf(pages, opts = {}){ // pages: [{bytes, w, h, lines?, physical?}]
+    const enc = new TextEncoder();
+    const crypt = opts.password ? await pdfCrypto.encryptor(opts.password) : null;
+    const objects = []; // id -> {dict, stream?}
     const pageIds = pages.map((_, i) => 3 + i*3);
     const fontId = 3 + pages.length*3;
+    const encryptId = crypt ? fontId + 1 : 0;
 
-    push("%PDF-1.4\n%âãÏÓ\n");
-    obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
-    obj(2, () => push(`<< /Type /Pages /Kids [${pageIds.map(id => id+" 0 R").join(" ")}] /Count ${pages.length} >>`));
+    objects[1] = { dict: "<< /Type /Catalog /Pages 2 0 R >>" };
+    objects[2] = { dict: `<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${pages.length} >>` };
     pages.forEach((pg, i) => {
-      const pageId = pageIds[i], contentId = pageId+1, imageId = pageId+2;
-      let w = PW - 2*M, h = w * pg.h / pg.w;
-      if(h > PH - 2*M){ h = PH - 2*M; w = h * pg.w / pg.h; }
-      const x = (PW - w)/2, y = (PH - h)/2;
+      const pageId = pageIds[i], contentId = pageId + 1, imageId = pageId + 2;
+      let PW, PH, x, y, w, h;
+      const M = 22.68; // 8 mm
+      if(opts.pageSize === "fit"){
+        if(pg.physical){ PW = pg.physical.w * MM; PH = pg.physical.h * MM; }
+        else { const L = 841.89, s = L / Math.max(pg.w, pg.h); PW = pg.w * s; PH = pg.h * s; }
+        x = 0; y = 0; w = PW; h = PH;
+      } else {
+        [PW, PH] = PAGE_SIZES[opts.pageSize] || PAGE_SIZES.a4;
+        if(pg.w > pg.h && !pg.physical) [PW, PH] = [PH, PW];
+        if(pg.physical){
+          w = pg.physical.w * MM; h = pg.physical.h * MM;
+          const s = Math.min(1, PW / w, PH / h); // real size, unless the paper is smaller
+          w *= s; h *= s;
+        } else {
+          w = PW - 2*M; h = w * pg.h / pg.w;
+          if(h > PH - 2*M){ h = PH - 2*M; w = h * pg.w / pg.h; }
+        }
+        x = (PW - w)/2; y = (PH - h)/2;
+      }
       let content = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
       if(pg.lines && pg.lines.length) content += textLayer(pg.lines, pg.w, pg.h, x, y, w, h);
-      obj(pageId, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${imageId} 0 R >> /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`));
-      obj(contentId, () => { push(`<< /Length ${content.length} >>\nstream\n`); push(content); push("\nendstream"); });
-      obj(imageId, () => {
-        push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`);
-        push(pg.bytes);
-        push("\nendstream");
-      });
+      objects[pageId] = { dict: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW.toFixed(2)} ${PH.toFixed(2)}] /Resources << /XObject << /Im0 ${imageId} 0 R >> /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>` };
+      objects[contentId] = { dict: "<<", stream: enc.encode(content) };
+      objects[imageId] = { dict: `<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`, stream: pg.bytes };
     });
+    objects[fontId] = { dict: "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>" };
+    if(crypt) objects[encryptId] = { dict: crypt.dict, plain: true };
 
-    obj(fontId, () => push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"));
-    const count = fontId + 1;
+    const parts = [], offsets = [];
+    let pos = 0;
+    const push = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); pos += b.length; };
+    push(crypt ? "%PDF-2.0\n%\xe2\xe3\xcf\xd3\n" : "%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+    for(let id = 1; id < objects.length; id++){
+      const o = objects[id];
+      offsets[id] = pos;
+      push(`${id} 0 obj\n`);
+      if(o.stream){
+        const data = crypt ? await crypt.stream(o.stream) : o.stream;
+        push(`${o.dict} /Length ${data.length} >>\nstream\n`);
+        push(data);
+        push("\nendstream");
+      } else {
+        push(o.dict);
+      }
+      push("\nendobj\n");
+    }
+    const count = objects.length;
     const xrefAt = pos;
     let xref = `xref\n0 ${count}\n0000000000 65535 f \n`;
-    for(let id=1; id<count; id++) xref += String(offsets[id]).padStart(10, "0") + " 00000 n \n";
+    for(let id = 1; id < count; id++) xref += String(offsets[id]).padStart(10, "0") + " 00000 n \n";
     push(xref);
-    push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xrefAt}\n%%EOF\n`);
-    return new Blob(parts, {type: "application/pdf"});
+    const fileId = pdfCrypto.hex(pdfCrypto.rand(16));
+    push(`trailer\n<< /Size ${count} /Root 1 0 R /ID [<${fileId}> <${fileId}>]${crypt ? ` /Encrypt ${encryptId} 0 R` : ""} >>\nstartxref\n${xrefAt}\n%%EOF\n`);
+    return new Blob(parts, { type: "application/pdf" });
   }
 
   // Text recognition, in the Android app only (ML Kit, on the phone). Each
-  // page's text is read once and kept for this visit; the website's PDFs
-  // stay pictures only.
+  // page's text is read once and kept while the page is unchanged; the
+  // website's PDFs stay pictures only.
   const textCache = new WeakMap(); // page -> {dataUrl, lines}
   let textRequests = 0;
   const textWaiting = {};
@@ -3353,9 +4062,9 @@
     delete textWaiting[id];
     if(done) done(result);
   };
+  function canReadText(){ return !!(window.FoldoutAndroid && typeof window.FoldoutAndroid.recognizeText === "function"); }
   function readText(page){
-    const app = window.FoldoutAndroid;
-    if(!app || typeof app.recognizeText !== "function") return Promise.resolve(null);
+    if(!canReadText()) return Promise.resolve(null);
     const dataUrl = page.dataUrl;
     const cached = textCache.get(page);
     if(cached && cached.dataUrl === dataUrl) return Promise.resolve(cached.lines);
@@ -3368,44 +4077,180 @@
         if(lines) textCache.set(page, { dataUrl, lines });
         res(lines);
       };
-      app.recognizeText(id, dataUrl);
+      window.FoldoutAndroid.recognizeText(id, dataUrl);
     });
   }
 
-  els.exportPdfOpt.addEventListener("click", async ()=>{
-    const reading = window.FoldoutAndroid && typeof window.FoldoutAndroid.recognizeText === "function";
-    toast(reading ? "Reading text and making PDF…" : "Making PDF…");
-    const pages = [];
-    for(const page of state.pages){
-      const jpeg = await getExportJpeg(page);
-      const lines = reading ? await readText(page) : null;
-      pages.push({ bytes: dataUrlToBytes(jpeg.dataUrl), w: jpeg.w, h: jpeg.h, lines });
-    }
-    const blobUrl = URL.createObjectURL(buildPdf(pages));
-    triggerDownload(blobUrl, safeName()+".pdf");
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-    toast("PDF ready");
+  // "Smaller": pages re-encoded at most 1200 px on the long side, JPEG 0.6
+  // (about a third of the size, still easy to read on screen and in print).
+  async function shrinkJpeg(dataUrl){
+    const img = await loadImg(dataUrl);
+    const s = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return { dataUrl: c.toDataURL("image/jpeg", 0.6), w: c.width, h: c.height };
+  }
+
+  /* ---------- Export screen: format, options, Save and Share ---------- */
+  const exportOpts = Object.assign({ format: "pdf", pageSize: "a4", quality: "best" },
+    (() => { try{ return JSON.parse(localStorage.getItem("foldout-export") || "{}"); }catch(_){ return {}; } })());
+  function saveExportOpts(){
+    try{ localStorage.setItem("foldout-export", JSON.stringify(exportOpts)); }catch(_){}
+  }
+  function bindSeg(seg, key){
+    const sync = () => seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === exportOpts[key]));
+    seg.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if(!b) return;
+      exportOpts[key] = b.dataset.v;
+      saveExportOpts();
+      syncExportUI();
+    });
+    return sync;
+  }
+  const segSyncs = [
+    bindSeg(els.exportFormat, "format"), bindSeg(els.optSize, "pageSize"),
+    bindSeg(els.optQuality, "quality"), bindSeg(els.optQualityJpg, "quality"),
+  ];
+  function syncExportUI(){
+    segSyncs.forEach(f => f());
+    const pdf = exportOpts.format === "pdf";
+    els.pdfOptions.style.display = pdf ? "block" : "none";
+    els.jpgOptions.style.display = pdf ? "none" : "block";
+    els.pwWrap.hidden = !els.optLock.checked;
+    const n = state.pages.length;
+    const bits = [`${n} page${n > 1 ? "s" : ""}`];
+    bits.push(pdf ? "one PDF" : `${n} JPG file${n > 1 ? "s" : ""}`);
+    if(state.pages.some(p => watermarkActive(resolveWatermarkForPage(p)))) bits.push("watermarked");
+    if(state.pages.some(p => p.signature)) bits.push("signed");
+    if(pdf && canReadText()) bits.push("searchable text");
+    if(pdf && els.optLock.checked) bits.push("password");
+    els.exportSummary.textContent = bits.join(" · ");
+  }
+  els.optLock.addEventListener("change", () => {
+    syncExportUI();
+    if(els.optLock.checked) setTimeout(() => els.optPassword.focus(), 50);
+  });
+  els.pwToggle.addEventListener("click", () => {
+    const show = els.optPassword.type === "password";
+    els.optPassword.type = show ? "text" : "password";
+    els.pwToggle.textContent = show ? "Hide" : "Show";
   });
 
-  els.exportJpgOpt.addEventListener("click", async ()=>{
-    toast(`Saving ${state.pages.length} image${state.pages.length>1?"s":""}…`);
-    for(let i=0;i<state.pages.length;i++){
-      const jpeg = await getExportJpeg(state.pages[i]);
-      triggerDownload(jpeg.dataUrl, `${safeName()}-${String(i+1).padStart(2,"0")}.jpg`);
-      await new Promise(r => setTimeout(r, 250));
+  function formatBytes(n){
+    return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  }
+
+  // The files to save or share: [{blob, name}]. Made again only when the
+  // document or the options changed, so Share right after Save is instant.
+  let lastExport = null;
+  async function makeExportFiles(){
+    const pdf = exportOpts.format === "pdf";
+    const password = pdf && els.optLock.checked ? els.optPassword.value : "";
+    if(pdf && els.optLock.checked && password.length < 4){
+      toast("Use a password of at least 4 characters");
+      els.optPassword.focus();
+      return null;
     }
-  });
+    const key = JSON.stringify([docVersion, exportOpts, password, els.docTitle.value]);
+    if(lastExport && lastExport.key === key) return lastExport.files;
+    const small = exportOpts.quality === "small";
+    const files = [];
+    if(pdf){
+      toast(canReadText() ? "Reading text and making PDF…" : "Making PDF…");
+      const pages = [];
+      for(const page of state.pages){
+        const full = await getExportJpeg(page);
+        const jpeg = small ? await shrinkJpeg(full.dataUrl) : full;
+        const lines = await readText(page); // boxes in the full page's pixels
+        const k = jpeg.w / full.w;
+        const scaled = lines && k !== 1 ? lines.map(l => ({ text: l.text, box: l.box.map(v => v * k) })) : lines;
+        pages.push({ bytes: dataUrlToBytes(jpeg.dataUrl), w: jpeg.w, h: jpeg.h, lines: scaled, physical: page.physical || null });
+      }
+      files.push({ blob: await buildPdf(pages, { pageSize: exportOpts.pageSize, password }), name: safeName() + ".pdf" });
+    } else {
+      for(let i = 0; i < state.pages.length; i++){
+        let jpeg = await getExportJpeg(state.pages[i]);
+        if(small) jpeg = await shrinkJpeg(jpeg.dataUrl);
+        files.push({ blob: new Blob([dataUrlToBytes(jpeg.dataUrl)], { type: "image/jpeg" }), name: `${safeName()}-${String(i+1).padStart(2, "0")}.jpg` });
+      }
+    }
+    lastExport = { key, files };
+    return files;
+  }
+
+  let exporting = false;
+  async function runExport(action){
+    if(exporting || !state.pages.length) return;
+    exporting = true;
+    els.exportSave.disabled = els.exportShare.disabled = true;
+    try{
+      const files = await makeExportFiles();
+      if(!files) return;
+      const total = files.reduce((n, f) => n + f.blob.size, 0);
+      if(action === "share") await shareFiles(files);
+      else {
+        for(const f of files){
+          const url = URL.createObjectURL(f.blob);
+          await triggerDownload(url, f.name);
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          if(files.length > 1) await new Promise(r => setTimeout(r, 250));
+        }
+        toast(`Saved ${files.length > 1 ? files.length + " images" : files[0].name} · ${formatBytes(total)}`);
+      }
+    }catch(err){
+      toast(action === "share" ? "Couldn't share" : "Couldn't save");
+    }finally{
+      exporting = false;
+      els.exportSave.disabled = els.exportShare.disabled = false;
+    }
+  }
+  els.exportSave.addEventListener("click", () => runExport("save"));
+  els.exportShare.addEventListener("click", () => runExport("share"));
+
+  function blobToDataUrl(blob){
+    return new Promise((res, rej) => {
+      const reader = new FileReader();
+      reader.onload = () => res(reader.result);
+      reader.onerror = () => rej(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+  // Share: the Android share sheet in the app, the Web Share API elsewhere.
+  async function shareFiles(files){
+    const app = window.FoldoutAndroid;
+    if(app && typeof app.shareFiles === "function"){
+      const list = [];
+      for(const f of files) list.push({ name: f.name, mime: f.blob.type, dataUrl: await blobToDataUrl(f.blob) });
+      app.shareFiles(JSON.stringify(list));
+      return;
+    }
+    const fileObjs = files.map(f => new File([f.blob], f.name, { type: f.blob.type }));
+    if(navigator.canShare && navigator.canShare({ files: fileObjs })){
+      try{
+        await navigator.share({ files: fileObjs, title: els.docTitle.value });
+      }catch(err){
+        // The tap that started it may be too old by the time the files are
+        // made; they are kept, so a second tap shares at once.
+        if(err && err.name === "NotAllowedError") toast("Ready · tap Share again");
+      }
+      return;
+    }
+    toast("This browser can't share files · use Save");
+  }
 
   /* ============================================================
-     KEEPING SCANS BETWEEN VISITS
-     Pages, the watermark and the title are saved in this browser's
-     IndexedDB (on this device only) a moment after every change, and
-     read back when the page opens, so a refresh or a closed tab no
-     longer loses a scan. "New" clears them. Where IndexedDB is not
-     available (some private windows) the app simply works as before.
+     KEEPING SCANS: every document, on this device
+     Each document is saved in IndexedDB as "doc:<id>" a moment after every
+     change, and "docs" lists them for the library (title, page count, date
+     and a small thumbnail). The saved signature is "signature". Where
+     IndexedDB is not available (some private windows) everything is kept
+     in memory for the visit instead.
   ============================================================ */
   const store = (() => {
     let dbPromise = null;
+    const memory = new Map();
     function db(){
       if(!dbPromise){
         dbPromise = new Promise((res, rej) => {
@@ -3418,8 +4263,9 @@
       }
       return dbPromise;
     }
-    async function run(mode, fn){
-      const d = await db();
+    async function run(mode, fn, fallback){
+      let d;
+      try{ d = await db(); }catch(_){ return fallback(); }
       return new Promise((res, rej) => {
         const tx = d.transaction("doc", mode);
         const req = fn(tx.objectStore("doc"));
@@ -3428,27 +4274,214 @@
       });
     }
     return {
-      load: () => run("readonly", s => s.get("current")),
-      save: (value) => run("readwrite", s => s.put(value, "current")),
+      get: (key) => run("readonly", s => s.get(key), () => memory.get(key)),
+      put: (key, value) => run("readwrite", s => s.put(value, key), () => { memory.set(key, value); }),
+      del: (key) => run("readwrite", s => s.delete(key), () => { memory.delete(key); }),
     };
   })();
 
+  let docs = [];            // the library: [{id, title, count, created, updated, thumb, thumbKey}]
+  let currentDocId = null;  // the open document
+  let docVersion = 0;       // goes up with every change (export reuses files until it does)
   let saveTimer = null;
-  let restoring = true; // don't overwrite saved pages with the empty start state
+  let restoring = true;     // nothing is saved while a document is being loaded
+
+  function defaultTitle(){
+    return "Scan " + new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  }
+  function freshWatermark(){
+    return { text: "", style: "diagonal", font: "sans", size: 60, opacity: 25, color: "#8A8F98" };
+  }
+
+  async function makeDocThumb(page){
+    const img = await loadImg(page.dataUrl);
+    const s = 120 / img.naturalWidth;
+    const c = document.createElement("canvas");
+    c.width = 120; c.height = Math.max(1, Math.round(img.naturalHeight * s));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.7);
+  }
+
   function scheduleSave(){
-    if(restoring) return;
+    docVersion++;
+    if(restoring || currentDocId == null) return;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      store.save({
-        title: els.docTitle.value,
-        watermark: state.watermark,
-        idCounter,
-        // The cached watermarked thumbnails are rebuilt on demand, so they are not stored.
-        pages: state.pages.map(({_thumbCacheKey, _thumbCacheUrl, ...page}) => page),
-      }).catch(() => {});
-    }, 400);
+    saveTimer = setTimeout(saveNow, 400);
   }
   els.docTitle.addEventListener("input", scheduleSave);
+
+  async function saveNow(){
+    clearTimeout(saveTimer);
+    const id = currentDocId;
+    if(id == null) return;
+    // The cached watermarked thumbnails are rebuilt on demand, so they are not stored.
+    const pages = state.pages.map(({_thumbCacheKey, _thumbCacheUrl, ...page}) => page);
+    let entry = docs.find(d => d.id === id);
+    try{
+      if(!pages.length){ // an empty document is not kept
+        if(entry){
+          docs = docs.filter(d => d !== entry);
+          await store.del("doc:" + id);
+          await store.put("docs", docs);
+        }
+        return;
+      }
+      if(!entry){ entry = { id, created: Date.now() }; docs.unshift(entry); }
+      entry.title = els.docTitle.value.trim() || defaultTitle();
+      entry.count = pages.length;
+      entry.updated = Date.now();
+      const thumbKey = pages[0].id + ":" + pages[0].dataUrl.length;
+      if(entry.thumbKey !== thumbKey){
+        entry.thumb = await makeDocThumb(pages[0]).catch(() => entry.thumb || null);
+        entry.thumbKey = thumbKey;
+      }
+      await store.put("doc:" + id, { title: els.docTitle.value, watermark: state.watermark, idCounter, pages });
+      await store.put("docs", docs);
+    }catch(err){
+      toast("Couldn't save · storage may be full");
+    }
+  }
+
+  function whenLabel(t){
+    const d = new Date(t), now = new Date();
+    if(d.toDateString() === now.toDateString()) return "Today, " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear()
+      ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function renderLibrary(){
+    docs.sort((a, b) => b.updated - a.updated);
+    els.docList.innerHTML = "";
+    els.docsEmpty.style.display = docs.length ? "none" : "flex";
+    els.libSub.textContent = docs.length
+      ? `${docs.length} scan${docs.length > 1 ? "s" : ""} · kept on this device` : "Kept on this device";
+    for(const d of docs){
+      const row = document.createElement("div");
+      row.className = "doc-row";
+      row.innerHTML = `
+        <div class="doc-thumb">${d.thumb ? `<img src="${d.thumb}" alt="">` : ""}</div>
+        <div class="doc-info">
+          <div class="doc-name">${escapeHtml(d.title)}</div>
+          <div class="doc-meta">${d.count} page${d.count > 1 ? "s" : ""} · ${whenLabel(d.updated)}</div>
+        </div>
+        <button class="doc-more" aria-label="options for ${escapeHtml(d.title)}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/></svg>
+        </button>`;
+      row.addEventListener("click", () => openDoc(d.id));
+      row.querySelector(".doc-more").addEventListener("click", e => { e.stopPropagation(); docMenu(d); });
+      els.docList.appendChild(row);
+    }
+  }
+
+  async function openDoc(id){
+    let saved = null;
+    try{ saved = await store.get("doc:" + id); }catch(_){}
+    if(!saved){ toast("Couldn't open that scan"); return; }
+    restoring = true;
+    currentDocId = id;
+    state.pages = Array.isArray(saved.pages) ? saved.pages : [];
+    state.watermark = saved.watermark || freshWatermark();
+    state.editingPageId = null;
+    idCounter = Math.max(saved.idCounter || 1, ...state.pages.map(p => p.id + 1));
+    els.docTitle.value = saved.title || defaultTitle();
+    renderHome();
+    restoring = false;
+    showScreen("screen-home");
+  }
+
+  function newDoc(){
+    restoring = true;
+    currentDocId = Date.now();
+    state.pages = [];
+    state.watermark = freshWatermark();
+    state.editingPageId = null;
+    idCounter = 1;
+    els.docTitle.value = defaultTitle();
+    renderHome();
+    restoring = false;
+    showScreen("screen-home");
+  }
+
+  async function leaveDoc(){
+    await saveNow();
+    currentDocId = null;
+    renderLibrary();
+    showScreen("screen-docs");
+  }
+
+  async function renameDoc(d){
+    const r = await sheet({
+      title: "Rename scan",
+      input: { value: d.title, placeholder: "Name", maxlength: 40 },
+      actions: [{ label: "Save", value: "ok", style: "primary" }, { label: "Cancel", value: null }],
+    });
+    if(!r || r.value !== "ok") return;
+    const title = r.input.trim();
+    if(!title) return;
+    d.title = title;
+    try{
+      const saved = await store.get("doc:" + d.id);
+      if(saved){ saved.title = title; await store.put("doc:" + d.id, saved); }
+      await store.put("docs", docs);
+    }catch(_){}
+    renderLibrary();
+  }
+
+  async function deleteDoc(d){
+    const r = await sheet({
+      title: `Delete “${d.title}”?`,
+      message: `Its ${d.count} page${d.count > 1 ? "s are" : " is"} removed from this device. Files you already saved or shared are not affected.`,
+      actions: [{ label: "Delete", value: "delete", style: "danger" }, { label: "Cancel", value: null }],
+    });
+    if(!r || r.value !== "delete") return false;
+    docs = docs.filter(x => x.id !== d.id);
+    try{ await store.del("doc:" + d.id); await store.put("docs", docs); }catch(_){}
+    renderLibrary();
+    toast("Scan deleted");
+    return true;
+  }
+
+  async function docMenu(d){
+    const r = await sheet({
+      title: d.title,
+      message: `${d.count} page${d.count > 1 ? "s" : ""} · ${whenLabel(d.updated)}`,
+      actions: [
+        { label: "Open", value: "open", style: "primary" },
+        { label: "Rename", value: "rename" },
+        { label: "Delete", value: "delete", style: "danger" },
+      ],
+    });
+    if(!r) return;
+    if(r.value === "open") openDoc(d.id);
+    else if(r.value === "rename") renameDoc(d);
+    else if(r.value === "delete") deleteDoc(d);
+  }
+
+  els.docBack.addEventListener("click", leaveDoc);
+  els.newScanBtn.addEventListener("click", (e) => {
+    e.stopPropagation(); // the click would otherwise close the menu it opens
+    newDoc();
+    els.scanMenu.hidden = false;
+  });
+  // The document's ⋯ menu.
+  els.newDocBtn.addEventListener("click", async () => {
+    const r = await sheet({
+      title: els.docTitle.value || "This scan",
+      actions: [
+        { label: "Rename", value: "rename" },
+        { label: "Export or share", value: "export", disabled: !state.pages.length },
+        { label: "Delete scan", value: "delete", style: "danger", disabled: !state.pages.length },
+      ],
+    });
+    if(!r) return;
+    if(r.value === "rename"){ els.docTitle.focus(); els.docTitle.select(); }
+    else if(r.value === "export") els.exportBtn.click();
+    else if(r.value === "delete"){
+      await saveNow();
+      const d = docs.find(x => x.id === currentDocId);
+      if(d && await deleteDoc(d)){ currentDocId = null; showScreen("screen-docs"); }
+    }
+  });
 
   /* ============================================================
      BACK BUTTON (Android app)
@@ -3457,10 +4490,12 @@
      false only on the home screen, where the app then closes.
   ============================================================ */
   window.foldoutBack = function(){
+    if(sheetOpen()){ closeSheet(null); return true; }
     if(els.fullscreenViewer.style.display === "flex"){ closeFullscreenViewer(); return true; }
     if(!els.scanMenu.hidden){ els.scanMenu.hidden = true; return true; }
     const active = document.querySelector(".screen.active");
     if(active && active.id === "screen-camera"){ closeCamera(); return true; }
+    if(active && active.id === "screen-home"){ leaveDoc(); return true; }
     const back = active && {
       "screen-crop": els.cropCancel,
       "screen-filter": els.filterBack,
@@ -3491,16 +4526,32 @@
 
   /* init */
   renderHome();
-  store.load().then(saved => {
-    if(saved && Array.isArray(saved.pages) && saved.pages.length){
-      state.pages = saved.pages;
-      if(saved.watermark) state.watermark = saved.watermark;
-      idCounter = Math.max(saved.idCounter || 1, ...saved.pages.map(p => p.id + 1));
-      if(saved.title) els.docTitle.value = saved.title;
-      renderHome();
-      toast(`Restored ${saved.pages.length} page${saved.pages.length>1?"s":""}`);
+  (async () => {
+    try{
+      let list = await store.get("docs");
+      if(!Array.isArray(list)){
+        // First run of this version: the one scan the old version kept becomes the first document.
+        list = [];
+        const old = await store.get("current");
+        if(old && Array.isArray(old.pages) && old.pages.length){
+          await store.put("doc:1", old);
+          list.push({
+            id: 1, title: old.title || defaultTitle(), count: old.pages.length,
+            created: Date.now(), updated: Date.now(),
+            thumb: await makeDocThumb(old.pages[0]).catch(() => null),
+          });
+        }
+        await store.put("docs", list);
+        if(old) await store.del("current");
+      }
+      docs = list;
+    }catch(_){
+      docs = [];
     }
-  }).catch(() => {}).finally(() => { restoring = false; });
+    renderLibrary();
+    restoring = false;
+    loadSignature();
+  })();
 })();
 </script>
 </body>

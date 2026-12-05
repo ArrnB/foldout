@@ -53,6 +53,7 @@ import java.io.File
  *    and crops the page; without it, the page's own live camera or the camera app
  *  - "Choose from Library" opens the photo picker
  *  - text recognition (ML Kit) for searchable PDFs
+ *  - Share: the made PDF or JPGs go to the Android share sheet
  *  - saved PDFs and JPGs go to Downloads/Foldout
  *  - the Back button steps back through the scanner's screens
  *
@@ -375,6 +376,51 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun scanDocument() {
             runOnUiThread { startScan() }
+        }
+
+        /**
+         * Shares files the page made: a JSON list of {name, mime, dataUrl}.
+         * They are written to the cache's share folder (emptied each time)
+         * and offered to other apps through a FileProvider URL.
+         */
+        @JavascriptInterface
+        fun shareFiles(json: String) {
+            val uris = ArrayList<Uri>()
+            var mime = "*/*"
+            try {
+                val list = JSONArray(json)
+                val dir = File(cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                val types = mutableSetOf<String>()
+                for (i in 0 until list.length()) {
+                    val item = list.getJSONObject(i)
+                    val name = item.getString("name").replace(Regex("[^A-Za-z0-9._ -]"), "_").ifBlank { "scan" }
+                    val file = File(dir, name)
+                    file.writeBytes(Base64.decode(item.getString("dataUrl").substringAfter(','), Base64.DEFAULT))
+                    uris.add(uriFor(file))
+                    types.add(item.optString("mime", "application/octet-stream"))
+                }
+                mime = types.singleOrNull() ?: "*/*"
+            } catch (e: Throwable) {
+                runOnUiThread { Toast.makeText(this@MainActivity, R.string.share_failed, Toast.LENGTH_SHORT).show() }
+                return
+            }
+            if (uris.isEmpty()) return
+            val send = if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+            send.type = mime
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // ClipData carries the read permission to whichever app is picked.
+            send.clipData = android.content.ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
+            runOnUiThread {
+                try {
+                    startActivity(Intent.createChooser(send, null))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(this@MainActivity, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
 
         /** Reads a page's text for a searchable PDF; answers through foldoutTextResult. */

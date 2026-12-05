@@ -16,7 +16,7 @@ Putting it on the Google Play Store: see [PLAY_STORE.md](PLAY_STORE.md).
 
 - **Take Photo** opens Google's on-device document scanner (ML Kit, part of Google Play services): it finds the page, captures it by itself and crops it. It is far more reliable than Foldout's own detector on hard backgrounds (a white page on a pale bedsheet, which Foldout's detector misses). Up to 30 pages can be scanned in one go; its review screen also offers its own clean-up (shadows, stains, fingers). Back in Foldout each page goes through the filter screen in turn (**Next page (2 of 5)**); Cancel on the corner screen skips a page. On phones without Play services, Foldout's own live camera is used instead (see *Live camera* below). **Choose from Library** opens the system photo picker
 - **Searchable PDFs**: the text on each page is read on the phone (ML Kit text recognition, Latin alphabet) and written into the PDF as an invisible layer, so it can be searched and copied. Accents and other non-ASCII characters are simplified (é becomes e; other scripts become "?")
-- **Save as PDF / images** writes to *Downloads/Foldout* (through MediaStore, so no storage permission)
+- **Save** writes the PDF or JPGs to *Downloads/Foldout* (through MediaStore, so no storage permission); **Share** hands them to any app through the Android share sheet
 - The **Back** button steps back through the scanner's screens and closes the app from the home screen
 - If the camera permission is refused, Take Photo falls back to the photo picker
 - If Android stops the app while the phone's camera app is open (common on low memory), the photo is still delivered when it comes back
@@ -37,8 +37,14 @@ GitHub Actions builds the app on every push and attaches the debug APK to each r
 
 ## Features
 
+### Your scans
+- The app opens on a list of every scan kept on this device, newest first, each with a thumbnail, page count and date; **New scan** starts one
+- The ⋯ menu on a scan opens, renames or deletes it (with a confirmation); a new scan is named after the day ("Scan 5 Dec 2026")
+- A scan left with no pages isn't kept
+
 ### Capture
-- "Scan page" opens a choice of **Take Photo** or **Choose from Library** (existing photo)
+- "Scan page" opens a choice of **Take Photo**, **Choose from Library** (existing photo) or **ID card**
+- **ID card**: scan the front, then the back (in the Android app, both in one go of the scanner). Both are put on one A4 page at the card's real size, 85.6 × 54 mm, ready to print as an ID copy
 
 ### Live camera with auto-capture
 - **Take Photo** opens a live viewfinder inside Foldout. About seven times a second the picture is run through the page detector, and the page is outlined as it comes into frame. Detection runs in a background worker, so the viewfinder and buttons don't stutter while a frame is looked at
@@ -81,19 +87,27 @@ GitHub Actions builds the app on every push and attaches the debug APK to each r
 - **Per-document or per-page**: a document-wide watermark applies to every page by default; toggling "Apply to every page" off lets a single page carry its own watermark instead. A dropdown ("Different watermark per page") lists every page's current status and jumps you straight into editing any one of them
 - A fullscreen inspector (expand icon) lets you check placement/legibility up close with its own pinch-zoom
 
+### Signature
+- Sign on plain white paper and take a photo of it, or upload a picture of your signature. Foldout removes the paper (anything clearly darker than the paper around it, but not large dark areas such as the desk) and keeps the ink, on a transparent background, on this device
+- The **Sign** tab of the edit screen places it on a page; drag it anywhere and set its size. Like the watermark, it is drawn at export, so it can be moved or removed later
+- Each signed page keeps its own copy, so replacing or deleting the saved signature (top right of the scan list) never changes pages already signed
+
 ### Document management
-- Multi-page documents with reorder (left/right), delete, and per-page filter/watermark re-editing — all from the home screen's page grid
+- Multi-page documents with reorder (left/right), delete (with Undo), and per-page filter, signature and watermark re-editing, all from the page grid; tapping a page opens it
 - Home screen thumbnails show the resolved watermark (global or page-specific override) so you can see the real output before exporting
 
 ### Export
-- **PDF**: all pages combined into one file, sized to A4
-- **Images**: each page saved as an individual JPG
+- **PDF**: all pages combined into one file. Page size **A4**, **Letter** (landscape pages get a landscape sheet) or **Fit photo** (the page is the scan's own shape, no margin)
+- **Images**: each page as its own JPG
+- **File size**: *Best quality*, or *Smaller* (pages re-encoded at most 1200 px, roughly a third of the size), for portals and email limits
+- **Password**: the PDF is encrypted with AES-256 (PDF 2.0 standard security, revision 6, made with the browser's WebCrypto). Every PDF reader asks for the password to open it; a forgotten password can't be recovered
+- **Save** or **Share** (Android share sheet in the app, the Web Share API in browsers that can share files)
 - Both honor each page's resolved watermark at full export resolution (not just preview resolution)
 - Pages without a watermark go into the PDF exactly as stored — no second round of JPEG compression
 
-### Keeps your scan
-- Pages, watermark settings and the title are saved in the browser's IndexedDB (on this device only) as you work, so a refresh, a closed tab, or the phone killing the browser in the background no longer loses a scan
-- **New** clears it
+### Keeps your scans
+- Every scan (pages, watermark settings, title) and the saved signature are kept in IndexedDB, on this device only, as you work, so a refresh, a closed tab, or the phone killing the app in the background loses nothing
+- The single scan kept by earlier versions becomes the first scan in the list
 
 ## Privacy model
 
@@ -112,6 +126,8 @@ Everything — image capture, the perspective warp, filters, watermark compositi
 
 - Page detection can merge overlapping sheets and is untested on real-world photos of unusual pages (very glossy, see-through, or the same colour as the table); the corner screen is always there to fix it
 - JPG export downloads one file at a time rather than as a single zip
+- The signature cleanup expects dark ink on white paper; coloured or lined paper may leave marks
+- PDF passwords protect opening the file; the PDF gives every permission (printing, copying) once opened
 - Tested primarily on mobile Chrome/Safari; desktop browsers will work but the UI is optimized for a phone-width screen
 
 ## Possible next steps
