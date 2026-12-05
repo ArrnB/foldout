@@ -1170,15 +1170,21 @@
     // where a pixel is both light and colourless, as paper is. A white page
     // on a cream or patterned cloth can be about as bright as the cloth, but
     // the cloth's colour shows up here as a clear step at the paper's edge.
-    const luma = new Float32Array(N), whiteness = new Float32Array(N);
+    const luma = new Float32Array(N), whiteness = new Float32Array(N), paperness = new Float32Array(N);
     for(let i=0, j=0; i<N; i++, j+=4){
       luma[i] = 0.299*rgba[j] + 0.587*rgba[j+1] + 0.114*rgba[j+2];
       whiteness[i] = Math.min(rgba[j], rgba[j+1], rgba[j+2]);
+      // whiteness less twice the colourfulness: low on a cream or pastel cloth
+      // even where it is as light as the paper
+      paperness[i] = whiteness[i] - 2*(Math.max(rgba[j], rgba[j+1], rgba[j+2]) - whiteness[i]);
     }
     const SURE_SCORE = 0.95; // AUTO_CROP_SCORE and CAPTURE_SCORE
     const areaOf = q => Math.abs((q[0].x*q[1].y - q[1].x*q[0].y) + (q[1].x*q[2].y - q[2].x*q[1].y) + (q[2].x*q[3].y - q[3].x*q[2].y) + (q[3].x*q[0].y - q[0].x*q[3].y)) / 2;
     let candidates = analyse(luma, "");
     if(!candidates.some(c => c.score >= SURE_SCORE)) candidates = candidates.concat(analyse(whiteness, "whiteness "));
+    // Last, paperness (below), on which a neutral page stands out from a
+    // cream or pastel cloth even where the two are equally light and white.
+    if(!candidates.some(c => c.score >= SURE_SCORE)) candidates = candidates.concat(analyse(paperness.map(v => Math.max(0, v)), "paperness "));
 
     if(!candidates.length) return null;
     // Best score wins. When two are about equally good, the bigger one: a
@@ -1191,7 +1197,6 @@
     function analyse(source, channel){
       // The channel, softened twice with a 5×5 box blur so paper texture and text fade.
       let gray = source;
-      const sharpGray = gray; // unsoftened, for sideSharpness
       function blur(src){
         const tmp = new Float32Array(N), out = new Float32Array(N), R = 2;
         for(let y=0; y<H; y++){
@@ -1465,21 +1470,29 @@
         const len = Math.hypot(b.x-a.x, b.y-a.y);
         if(len < 8) return 1;
         const nx = -(b.y-a.y)/len, ny = (b.x-a.x)/len;
-        const R = 8, prof = new Float64Array(2*R+1);
-        let n = 0;
-        for(let k=1; k<20; k++){
-          const t = 0.1 + 0.8*k/20;
-          const px = a.x + (b.x-a.x)*t, py = a.y + (b.y-a.y)*t;
-          if(px < R || px > W-1-R || py < R || py > H-1-R) continue;
-          for(let o=-R; o<=R; o++) prof[o+R] += sharpGray[Math.round(py + ny*o)*W + Math.round(px + nx*o)];
-          n++;
+        const R = 8;
+        // Measured on whichever of brightness, whiteness and paperness steps
+        // most across the side: a page may barely differ from the cloth in
+        // one of them, and there its edge would look as soft as a shadow's.
+        let best = null, bestWhole = -1;
+        for(const img of [luma, whiteness, paperness]){
+          const prof = new Float64Array(2*R+1);
+          let n = 0;
+          for(let k=1; k<20; k++){
+            const t = 0.1 + 0.8*k/20;
+            const px = a.x + (b.x-a.x)*t, py = a.y + (b.y-a.y)*t;
+            if(px < R || px > W-1-R || py < R || py > H-1-R) continue;
+            for(let o=-R; o<=R; o++) prof[o+R] += img[Math.round(py + ny*o)*W + Math.round(px + nx*o)];
+            n++;
+          }
+          if(n < 5) return 1; // along the photo's border: nothing to measure
+          const whole = Math.abs((prof[2*R] + prof[2*R-1]) - (prof[0] + prof[1])) / 2;
+          if(whole > bestWhole){ bestWhole = whole; best = prof; }
         }
-        if(n < 5) return 1; // along the photo's border: nothing to measure
-        const whole = Math.abs((prof[2*R] + prof[2*R-1]) - (prof[0] + prof[1])) / 2;
-        if(whole < 1e-6) return 0;
+        if(bestWhole < 1e-6) return 0;
         let steepest = 0;
-        for(let o=1; o<=2*R; o++) steepest = Math.max(steepest, Math.abs(prof[o] - prof[o-1]));
-        return steepest / whole;
+        for(let o=1; o<=2*R; o++) steepest = Math.max(steepest, Math.abs(best[o] - best[o-1]));
+        return steepest / bestWhole;
       }
 
       function quadArea(q){
@@ -1648,6 +1661,7 @@
       // on a vivid cloth the strongest edges are the pattern's, and the
       // paper's own, softer edge falls short of the usual share of them.
       const LINE_HIT = 0.35;
+      let softened = null;  // both channels, blurred like gray, made when first needed
       // 3. Straight lines, if the above found nothing sure. On a patterned or
       // pale cloth the paper's outline is never complete at any one strength:
       // a stretch of it is too faint, or a flower touches it, and the
@@ -1822,31 +1836,42 @@
       function backgroundAllRound(q){
         const cx = (q[0].x+q[1].x+q[2].x+q[3].x)/4, cy = (q[0].y+q[1].y+q[2].y+q[3].y)/4;
         const median = v => { v.sort((a,b) => a-b); return v[v.length >> 1]; };
+        if(!softened) softened = [source === luma ? gray : blur(blur(luma)), source === whiteness ? gray : blur(blur(whiteness)), blur(blur(paperness))];
         let sign = 0;
+        const insidePaper = [];
         for(let s=0; s<4; s++){
           const a = q[s], b = q[(s+1)%4];
           const len = Math.hypot(b.x-a.x, b.y-a.y);
           let nx = -(b.y-a.y)/len, ny = (b.x-a.x)/len;
           if(nx*(cx - a.x) + ny*(cy - a.y) < 0){ nx = -nx; ny = -ny; }  // into the page
           for(let part=0; part<3; part++){
-            const ins = [], outs = [];
+            // Judged on brightness, whiteness and paperness, whichever differs
+            // most: paper may match the cloth on one of them, rarely on all.
+            const ins = [[], [], []], outs = [[], [], []];
             for(let k=0; k<6; k++){
               const t = 0.08 + 0.84*(part + (k + 0.5)/6)/3;
               const px = a.x + (b.x-a.x)*t, py = a.y + (b.y-a.y)*t;
               for(let o=5; o<=11; o+=3){
-                ins.push(at(px + nx*o, py + ny*o));
-                const ox = px - nx*o, oy = py - ny*o;
-                if(ox >= 0 && ox < W && oy >= 0 && oy < H) outs.push(at(ox, oy));
+                const ix = Math.round(px + nx*o), iy = Math.round(py + ny*o);
+                if(ix >= 0 && ix < W && iy >= 0 && iy < H){ for(let c=0; c<3; c++) ins[c].push(softened[c][iy*W+ix]); }
+                const ox = Math.round(px - nx*o), oy = Math.round(py - ny*o);
+                if(ox >= 0 && ox < W && oy >= 0 && oy < H){ for(let c=0; c<3; c++) outs[c].push(softened[c][oy*W+ox]); }
               }
             }
-            if(outs.length < ins.length/2) return false;  // nothing beyond this side to compare with
-            const d = median(ins) - median(outs);
-            if(Math.abs(d) < 8) return false;
+            if(!ins[0].length || outs[0].length < ins[0].length/2) return false;  // nothing beyond this side to compare with
+            insidePaper.push(median(ins[2]));
+            let d = 0;
+            for(let c=0; c<3; c++){ const dc = median(ins[c]) - median(outs[c]); if(Math.abs(dc) > Math.abs(d)) d = dc; }
+            if(Math.abs(d) < 20) return false;
             const sd = d > 0 ? 1 : -1;
             if(sign && sd !== sign) return false;
             sign = sd;
           }
         }
+        // And the inside must be paper all round: an outline that strays onto
+        // the cloth along one side has the cloth's colour just inside it there.
+        const typical = median(insidePaper.slice());
+        if(typical > 40 && insidePaper.some(v => v < 0.4*typical)) return false;
         return true;
       }
 
