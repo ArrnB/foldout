@@ -805,7 +805,7 @@
 
     <div class="sign-panel" id="sign-panel">
       <div id="sign-none">
-        <p class="wm-hint" style="margin:0 0 12px;">Sign on plain white paper and take a photo of it, or pick a picture of your signature. Foldout removes the paper and keeps the signature on this device, ready for any document.</p>
+        <p class="wm-hint" style="margin:0 0 12px;">Take a photo of your signature or pick a picture of it. It's kept on this device, ready for any document.</p>
         <div class="btn-row">
           <label class="btn btn-secondary" for="sig-camera-input">Take photo</label>
           <label class="btn btn-secondary" for="sig-gallery-input">Upload picture</label>
@@ -3505,92 +3505,20 @@
     syncSignUI();
   }
 
-  // Ink: pixels clearly darker than the paper around them. The paper's
-  // brightness comes from a heavily blurred copy, so shade and uneven light
-  // across the sheet don't count as ink.
+  // The picture is kept exactly as taken or picked (no background removal),
+  // only made smaller: at most 1000 px across. A PNG keeps its transparency.
   async function processSignature(file){
     const url = URL.createObjectURL(file);
     try{
       const img = await loadImg(url);
-      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-      const W = Math.max(1, Math.round(img.naturalWidth * s)), H = Math.max(1, Math.round(img.naturalHeight * s));
+      const k = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement("canvas");
-      c.width = W; c.height = H;
-      const ctx = c.getContext("2d", { willReadFrequently: true });
-      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); // a transparent PNG counts as white paper
-      ctx.drawImage(img, 0, 0, W, H);
-      const small = document.createElement("canvas");
-      small.width = Math.max(4, Math.round(W / 24)); small.height = Math.max(4, Math.round(H / 24));
-      const sctx = small.getContext("2d");
-      sctx.imageSmoothingQuality = "high";
-      sctx.drawImage(c, 0, 0, small.width, small.height);
-      const bg = document.createElement("canvas");
-      bg.width = W; bg.height = H;
-      const bctx = bg.getContext("2d", { willReadFrequently: true });
-      bctx.imageSmoothingQuality = "high";
-      bctx.drawImage(small, 0, 0, W, H);
-      const data = ctx.getImageData(0, 0, W, H), px = data.data, paperPx = bctx.getImageData(0, 0, W, H).data;
-      const N = W * H, alpha = new Float32Array(N), veryDark = new Uint8Array(N);
-      for(let i = 0, p = 0; p < N; i += 4, p++){
-        const lum = 0.299*px[i] + 0.587*px[i+1] + 0.114*px[i+2];
-        const paper = 0.299*paperPx[i] + 0.587*paperPx[i+1] + 0.114*paperPx[i+2];
-        const ink = (paper - lum) / Math.max(60, paper);
-        veryDark[p] = lum < 90 ? 1 : 0;
-        alpha[p] = paper < 80 ? 0 : Math.max(0, Math.min(1, (ink - 0.14) / 0.22)); // paper < 80: a dark desk
-      }
-      // Pen strokes are thin. A dark area that fills a whole box around a
-      // pixel (the desk beside the sheet, a shadow) is not ink: it is
-      // removed, along with a box's width around it.
-      const R = Math.max(6, Math.round(Math.max(W, H) / 110)), box = (2*R + 1) * (2*R + 1);
-      const sat = (mask) => { // summed-area table of a 0/1 mask
-        const t = new Uint32Array((W + 1) * (H + 1));
-        for(let y = 0; y < H; y++){
-          let run = 0;
-          for(let x = 0; x < W; x++){ run += mask(y*W + x); t[(y+1)*(W+1) + x + 1] = t[y*(W+1) + x + 1] + run; }
-        }
-        return t;
-      };
-      const boxSum = (t, x, y) => {
-        const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(W, x + R + 1), y1 = Math.min(H, y + R + 1);
-        return t[y1*(W+1) + x1] - t[y0*(W+1) + x1] - t[y1*(W+1) + x0] + t[y0*(W+1) + x0];
-      };
-      const darkT = sat(p => alpha[p] > 0.35 || veryDark[p] ? 1 : 0);
-      const blob = new Uint8Array(N);
-      for(let y = 0; y < H; y++) for(let x = 0; x < W; x++) if(boxSum(darkT, x, y) > box * 0.75) blob[y*W + x] = 1;
-      const blobT = sat(p => blob[p]);
-      const rows = new Uint32Array(H), cols = new Uint32Array(W);
-      let inked = 0;
-      for(let y = 0, p = 0, i = 0; y < H; y++){
-        for(let x = 0; x < W; x++, p++, i += 4){
-          const a = alpha[p] > 0 && boxSum(blobT, x, y) > 0 ? 0 : alpha[p];
-          px[i+3] = Math.round(a * 255);
-          px[i] *= 0.75; px[i+1] *= 0.75; px[i+2] *= 0.75; // a little darker, so a ballpoint reads clearly
-          if(a > 0.35){ rows[y]++; cols[x]++; inked++; }
-        }
-      }
-      if(inked < 150) return null;
-      // The box around the ink, ignoring the faintest 0.4% at each side (specks).
-      const span = (counts) => {
-        const cut = inked * 0.004;
-        let lo = 0, hi = counts.length - 1, acc = 0;
-        while(lo < hi && (acc += counts[lo]) <= cut) lo++;
-        acc = 0;
-        while(hi > lo && (acc += counts[hi]) <= cut) hi--;
-        return [lo, hi];
-      };
-      let [x0, x1] = span(cols), [y0, y1] = span(rows);
-      if(x1 - x0 < 30 || y1 - y0 < 10) return null;
-      const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.04) + 4;
-      x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
-      x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
-      ctx.putImageData(data, 0, 0);
-      const k = Math.min(1, 900 / (x1 - x0 + 1));
-      const out = document.createElement("canvas");
-      out.width = Math.round((x1 - x0 + 1) * k); out.height = Math.round((y1 - y0 + 1) * k);
-      const octx = out.getContext("2d");
-      octx.imageSmoothingQuality = "high";
-      octx.drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, out.width, out.height);
-      return out.toDataURL("image/png");
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      return file.type === "image/png" ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.92);
     }finally{
       URL.revokeObjectURL(url);
     }
@@ -3604,19 +3532,14 @@
     const file = input.files[0];
     input.value = "";
     if(!file) return;
-    toast("Reading signature…");
     const dataUrl = await processSignature(file).catch(() => null);
     if(!dataUrl){
-      sheet({
-        title: "No signature found",
-        message: "Sign with a dark pen on plain white paper, hold the phone close so the signature fills most of the photo, and try again.",
-        actions: [...SIG_CAPTURE, { label: "Cancel", value: null }],
-      });
+      toast("Couldn't open that picture");
       return;
     }
     const r = await sheet({
       title: "Your signature",
-      message: "The paper is removed. It's kept on this device, ready to place on any page.",
+      message: "Kept on this device, ready to place on any page. Crop the photo close to the signature for the best fit.",
       html: `<div class="sig-box"><img src="${dataUrl}" alt="signature"></div>`,
       actions: [{ label: "Save signature", value: "save", style: "primary" }, { label: "Try another photo", forInput: "sig-camera-input" }, { label: "Cancel", value: null }],
     });
@@ -3637,7 +3560,7 @@
     if(!savedSignature){
       await sheet({
         title: "Add your signature",
-        message: "Sign on plain white paper and take a photo of it, or pick a picture of your signature. Foldout removes the paper and keeps the signature on this device.",
+        message: "Take a photo of your signature or pick a picture of it. It's kept on this device, ready for any document.",
         actions: [...SIG_CAPTURE, { label: "Cancel", value: null }],
       });
       return;

@@ -88,7 +88,7 @@ GitHub Actions builds the app on every push and attaches the debug APK to each r
 - A fullscreen inspector (expand icon) lets you check placement/legibility up close with its own pinch-zoom
 
 ### Signature
-- Sign on plain white paper and take a photo of it, or upload a picture of your signature. Foldout removes the paper (anything clearly darker than the paper around it, but not large dark areas such as the desk) and keeps the ink, on a transparent background, on this device
+- Take a photo of your signature or upload a picture of it. It is kept exactly as it is (only made smaller, at most 1000 px), on this device; a PNG with a transparent background stays transparent
 - The **Sign** tab of the edit screen places it on a page; drag it anywhere and set its size. Like the watermark, it is drawn at export, so it can be moved or removed later
 - Each signed page keeps its own copy, so replacing or deleting the saved signature (top right of the scan list) never changes pages already signed
 
@@ -126,7 +126,7 @@ Everything — image capture, the perspective warp, filters, watermark compositi
 
 - Page detection can merge overlapping sheets and is untested on real-world photos of unusual pages (very glossy, see-through, or the same colour as the table); the corner screen is always there to fix it
 - JPG export downloads one file at a time rather than as a single zip
-- The signature cleanup expects dark ink on white paper; coloured or lined paper may leave marks
+- The signature picture is placed as it is, background included; a picture cropped close to the signature, or a transparent PNG, fits best
 - PDF passwords protect opening the file; the PDF gives every permission (printing, copying) once opened
 - Tested primarily on mobile Chrome/Safari; desktop browsers will work but the UI is optimized for a phone-width screen
 
