@@ -62,7 +62,26 @@ def surface(kind):
         return 95 + np.repeat(rng.normal(0, 25, (H, W, 1)).astype(np.float32), 3, axis=2)
     if kind == "beige":
         return np.zeros((H, W, 3), np.float32) + np.array([170, 195, 215], np.float32)
+    if kind == "floral":
+        # A cream bedsheet printed with big yellow flowers and green and
+        # grey-violet leaves: as light as paper in places, busy everywhere.
+        img = np.zeros((H, W, 3), np.float32) + np.array([131, 154, 167], np.float32)
+        for colour, n, size in (((70, 160, 190), 60, 160), ((110, 160, 120), 45, 420), ((120, 100, 105), 30, 380), ((145, 160, 165), 40, 300)):
+            for _ in range(n):
+                c = (R.randrange(W), R.randrange(H))
+                axes = (R.randint(size // 2, size), R.randint(size // 6, size // 3))
+                cv2.ellipse(img, c, axes, R.randrange(180), 0, 360, colour, -1, cv2.LINE_AA)
+        return img
     return np.zeros((H, W, 3), np.float32) + 50
+
+
+def spiral(page):
+    """Holes and wire loops down the left edge, as on a page torn from a notebook."""
+    h = page.shape[0]
+    for y in range(60, h - 40, 52):
+        cv2.circle(page, (30, y), 11, (60, 60, 60), -1, cv2.LINE_AA)
+        cv2.ellipse(page, (14, y), (22, 9), 0, 0, 360, (90, 90, 95), 4, cv2.LINE_AA)
+    return page
 
 
 def place(img, page, quad, bow=0.0):
@@ -144,6 +163,17 @@ scenes.append(("cam_steep", photograph(place(surface("white_desk") * 0.85, docum
 q = [(500, 700), (2450, 650), (2600, 3400), (400, 3500)]
 dim = place(surface("wood"), document(), q) * np.array([0.35, 0.45, 0.6], np.float32)
 scenes.append(("cam_dim", photograph(dim, noise=14, jpeg=70), q))
+
+# A notebook page on a floral bedsheet (from a real photo the detector
+# missed): the page's top edge differs from the cream cloth only in colour,
+# light falls off towards the top left, and the left side is a spiral binding.
+q = [(560, 950), (2380, 900), (2440, 3600), (520, 3650)]
+sheet = surface("floral")
+cv2.rectangle(sheet, (2300, -100), (3200, 700), (25, 25, 30), -1)  # a phone lying near the page
+page = spiral(document() * 0 + np.array([193, 185, 192], np.float32))
+page[180:1600] = np.minimum(page[180:1600], document()[180:1600] * 0.25 + 150)
+shade = np.clip(0.72 + 0.28 * (xx / W * 0.6 + yy / H * 0.6), 0, 1)
+scenes.append(("cam_floral", photograph(place(sheet, page, q), shade, vignette=0.2), q))
 
 index_path = os.path.join(OUT, "index.json")
 index = json.load(open(index_path)) if os.path.exists(index_path) else []
