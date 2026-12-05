@@ -1165,7 +1165,8 @@
   function detectDocument(rgba, W, H){
     const N = W*H;
 
-    // Brightness first. Then, unless that found a page for sure, whiteness:
+    // Brightness first. Then, even when that found a page for sure (it may be
+    // the printed block inside a white margin on a pale desk), whiteness:
     // the darkest of the red, green and blue values, which is high only
     // where a pixel is both light and colourless, as paper is. A white page
     // on a cream or patterned cloth can be about as bright as the cloth, but
@@ -1181,10 +1182,10 @@
     const SURE_SCORE = 0.95; // AUTO_CROP_SCORE and CAPTURE_SCORE
     const areaOf = q => Math.abs((q[0].x*q[1].y - q[1].x*q[0].y) + (q[1].x*q[2].y - q[2].x*q[1].y) + (q[2].x*q[3].y - q[3].x*q[2].y) + (q[3].x*q[0].y - q[0].x*q[3].y)) / 2;
     let candidates = analyse(luma, "");
-    if(!candidates.some(c => c.score >= SURE_SCORE)) candidates = candidates.concat(analyse(whiteness, "whiteness "));
+    candidates = candidates.concat(analyse(whiteness, "whiteness "));
     // Last, paperness (below), on which a neutral page stands out from a
     // cream or pastel cloth even where the two are equally light and white.
-    if(!candidates.some(c => c.score >= SURE_SCORE)) candidates = candidates.concat(analyse(paperness.map(v => Math.max(0, v)), "paperness "));
+    candidates = candidates.concat(analyse(paperness.map(v => Math.max(0, v)), "paperness "));
 
     if(!candidates.length) return null;
     // Best score wins. When two are about equally good, the bigger one: a
@@ -1192,7 +1193,28 @@
     // but nothing makes a method run past the paper's real edge with full
     // edge support all round.
     candidates.sort((a,b) => (Math.abs(a.score - b.score) < 0.05 ? areaOf(b.corners) - areaOf(a.corners) : b.score - a.score));
-    return Object.assign({}, candidates[0], { candidates });
+    // A sure outline inside another one with clean edges all round is in
+    // doubt: the printed block of a magazine page inside its white margin,
+    // or a page lying on a folder. Either could be wanted, so not sure.
+    const best = candidates[0];
+    // The same outline found by several methods is as sure as the surest.
+    const near = c => best.corners.every(p => c.corners.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 0.02*Math.hypot(W, H)));
+    for(const c of candidates) if(c.score > best.score && !c.cutOff && near(c)) best.score = c.score;
+    if(best.score >= SURE_SCORE && candidates.some(c => c !== best && c.debug && c.debug.support >= 0.95 && areaOf(c.corners) > 1.1*areaOf(best.corners) && best.corners.every(p => insideQuad(p, c.corners))))
+      best.score = Math.min(best.score, 0.9);  // like a cut-off page: shown, not cropped by itself
+    return Object.assign({}, best, { candidates });
+
+    function insideQuad(p, q){
+      let sign = 0;
+      for(let i=0; i<4; i++){
+        const a = q[i], b = q[(i+1)%4];
+        const c = (b.x-a.x)*(p.y-a.y) - (b.y-a.y)*(p.x-a.x);
+        if(Math.abs(c) < 1e-9) continue;
+        if(sign && Math.sign(c) !== sign) return false;
+        sign = Math.sign(c);
+      }
+      return true;
+    }
 
     function analyse(source, channel){
       // The channel, softened twice with a 5×5 box blur so paper texture and text fade.
