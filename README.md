@@ -14,7 +14,7 @@ Putting it on the Google Play Store: see [PLAY_STORE.md](PLAY_STORE.md).
 
 `android/` is a minimal Kotlin app that shows `foldout-scanner.html` in a WebView. The HTML is copied in from the repository root at build time, so the website and the app are always the same scanner. The app adds only what a web page cannot do by itself:
 
-- **Take Photo** opens Foldout's own live camera (see *Live camera* above); **Choose from Library** opens the system photo picker
+- **Take Photo** opens Google's on-device document scanner (ML Kit, part of Google Play services): it finds the page, captures it by itself and crops it, and the page comes straight to Foldout's filter screen. It is far more reliable than Foldout's own detector on hard backgrounds (a white page on a pale bedsheet, which Foldout's detector misses). On phones without Play services, Foldout's own live camera is used instead (see *Live camera* above). **Choose from Library** opens the system photo picker
 - **Save as PDF / images** writes to *Downloads/Foldout* (through MediaStore, so no storage permission)
 - The **Back** button steps back through the scanner's screens and closes the app from the home screen
 - If the camera permission is refused, Take Photo falls back to the photo picker

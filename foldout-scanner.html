@@ -1089,11 +1089,12 @@
 
   function showInCropper(img, url, hint){
     capturedImg = img;
-    const still = detectInImage(img);
     const live = hint ? {
       corners: hint.corners.map(p => ({x: p.x*img.naturalWidth, y: p.y*img.naturalHeight})),
       score: hint.score,
     } : null;
+    // A final hint (a page the document scanner already cut out) is used as it is.
+    const still = hint && hint.final ? null : detectInImage(img);
     detected = live && (!still || live.score > still.score) ? live : still;
     els.cropImg.src = url;
     showScreen("screen-crop");
@@ -2178,19 +2179,32 @@
   // has to be a fresh tap: browsers ignore a file picker opened by script
   // once the tap that started it is a few moments old.
   let liveCameraFailed = false;
-  els.takePhotoItem.addEventListener("click", (e) => {
-    state.editingPageId = null;
-    els.cameraInput.value = "";
-    if(liveCameraFailed) return; // the label opens the camera input as normal
-    e.preventDefault();
-    els.scanMenu.hidden = true;
+  // In the Android app, Google's document scanner first: it finds and crops
+  // the page far more reliably than detectDocument. Without Play services it
+  // reports back (foldoutScanUnavailable) and the live camera here is used.
+  let appScanner = !!(window.FoldoutAndroid && typeof window.FoldoutAndroid.scanDocument === "function");
+  function openLiveCamera(){
     openCamera().then(ok => {
       if(ok) return;
       liveCameraFailed = true;
       els.scanMenu.hidden = false;
       toast("Live camera unavailable · tap Take Photo again");
     });
+  }
+  els.takePhotoItem.addEventListener("click", (e) => {
+    state.editingPageId = null;
+    els.cameraInput.value = "";
+    if(liveCameraFailed) return; // the label opens the camera input as normal
+    e.preventDefault();
+    els.scanMenu.hidden = true;
+    if(appScanner){ window.FoldoutAndroid.scanDocument(); return; }
+    openLiveCamera();
   });
+  window.foldoutScanUnavailable = function(){
+    appScanner = false;
+    openLiveCamera();
+  };
+  window.foldoutScanCancelled = function(){};
 
   function initCropOverlay(){
     cropZoomCtrl.reset();
@@ -3260,13 +3274,16 @@
     return false;
   };
 
-  // Android can stop the app while the camera app is open (it needs the
-  // memory). The page is then reloaded, the file input's request is gone,
-  // and the app hands the new photo over here instead, by URL.
-  window.foldoutReceivePhoto = function(url){
+  // The app hands photos over here by URL: every page from its document
+  // scanner, and a camera or library photo when Android stopped the app
+  // while the camera was open (the page reloaded and the file input's
+  // request was lost).
+  // cropped: the document scanner already found the page and cut it out.
+  window.foldoutReceivePhoto = function(url, cropped){
+    const whole = { corners: [{x:0, y:0}, {x:1, y:0}, {x:1, y:1}, {x:0, y:1}], score: 1, final: true };
     fetch(url)
       .then(r => { if(!r.ok) throw new Error(r.status); return r.blob(); })
-      .then(blob => { state.editingPageId = null; loadIntoCropper(blob); })
+      .then(blob => { state.editingPageId = null; loadIntoCropper(blob, cropped ? whole : undefined); })
       .catch(() => toast("Couldn't open the photo"));
   };
 

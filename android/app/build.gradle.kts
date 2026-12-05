@@ -73,4 +73,8 @@ dependencies {
     // Serves the page from https://appassets.androidplatform.net, a proper
     // origin, so IndexedDB (saved scans) and fetch() behave as on the web.
     implementation("androidx.webkit:webkit:1.12.1")
+    // "Take Photo": Google's on-device document scanner (finds the page,
+    // captures it by itself, crops it). Runs in Play services; if that is
+    // missing, the page's own live camera is used instead.
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
 }

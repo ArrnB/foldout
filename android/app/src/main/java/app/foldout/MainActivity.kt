@@ -25,6 +25,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -33,13 +34,18 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import java.io.File
 
 /**
  * Foldout as an Android app: the same scanner page as the website, shown in a
  * WebView, with the few things a web page cannot do by itself wired to Android:
  *
- *  - "Take Photo" opens the camera app, "Choose from Library" the photo picker
+ *  - "Take Photo" opens Google's document scanner (ML Kit), which finds, captures
+ *    and crops the page; without it, the page's own live camera or the camera app
+ *  - "Choose from Library" opens the photo picker
  *  - saved PDFs and JPGs go to Downloads/Foldout
  *  - the Back button steps back through the scanner's screens
  *
@@ -61,12 +67,14 @@ class MainActivity : ComponentActivity() {
      * photo is handed to the new page by URL once it has loaded.
      */
     private var photoForPage: String? = null
+    /** Whether photoForPage is a page already found and cropped by the document scanner. */
+    private var photoIsCropped = false
     private var pageLoaded = false
 
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         when {
             pendingPhoto != null -> answerPhoto(uri)
-            uri != null -> copyToCameraDir(uri)?.let { handToPage(it) }
+            uri != null -> copyToCameraDir(uri, "picked")?.let { handToPage(it) }
         }
     }
     /**
@@ -87,6 +95,39 @@ class MainActivity : ComponentActivity() {
             pendingPhoto != null -> answerPhoto(if (saved && file != null) uriFor(file) else null)
             saved && file != null && file.length() > 0 -> handToPage(file)
         }
+    }
+
+    /** One page at a time, cropped and turned, no filters: Foldout has its own. */
+    private val scanner by lazy {
+        GmsDocumentScanning.getClient(
+            GmsDocumentScannerOptions.Builder()
+                .setGalleryImportAllowed(false)
+                .setPageLimit(1)
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE)
+                .build()
+        )
+    }
+
+    private val scanDocument = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode != RESULT_OK) {
+            web.evaluateJavascript("window.foldoutScanCancelled && window.foldoutScanCancelled()", null)
+            return@registerForActivityResult
+        }
+        val page = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages?.firstOrNull()
+        val file = page?.let { copyToCameraDir(it.imageUri, "scan") }
+        if (file != null) handToPage(file, cropped = true) else scanUnavailable()
+    }
+
+    private fun startScan() {
+        scanner.getStartScanIntent(this)
+            .addOnSuccessListener { sender -> scanDocument.launch(IntentSenderRequest.Builder(sender).build()) }
+            .addOnFailureListener { scanUnavailable() }
+    }
+
+    /** No Play services, or its scanner could not start: the page uses its own camera. */
+    private fun scanUnavailable() {
+        web.evaluateJavascript("window.foldoutScanUnavailable && window.foldoutScanUnavailable()", null)
     }
 
     private val cameraDir by lazy { File(cacheDir, "camera").apply { mkdirs() } }
@@ -192,24 +233,25 @@ class MainActivity : ComponentActivity() {
         cameraDir.listFiles()?.forEach { it.delete() }
     }
 
-    /** A picked photo (a content:// URL) copied to where the page can fetch it. */
-    private fun copyToCameraDir(uri: Uri): File? = try {
-        val file = File(cameraDir, "picked-${System.currentTimeMillis()}.jpg")
+    /** A picked or scanned photo copied to where the page can fetch it. */
+    private fun copyToCameraDir(uri: Uri, prefix: String): File? = try {
+        val file = File(cameraDir, "$prefix-${System.currentTimeMillis()}.jpg")
         contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
         file
     } catch (e: Exception) {
         null
     }
 
-    private fun handToPage(file: File) {
+    private fun handToPage(file: File, cropped: Boolean = false) {
         photoForPage = file.name
+        photoIsCropped = cropped
         if (pageLoaded) sendPhotoToPage()
     }
 
     private fun sendPhotoToPage() {
         val name = photoForPage ?: return
         photoForPage = null
-        web.evaluateJavascript("window.foldoutReceivePhoto && window.foldoutReceivePhoto('https://$ASSET_HOST/camera/$name')", null)
+        web.evaluateJavascript("window.foldoutReceivePhoto && window.foldoutReceivePhoto('https://$ASSET_HOST/camera/$name', $photoIsCropped)", null)
     }
 
     // ------------------------------------------------------------------ the page
@@ -270,6 +312,12 @@ class MainActivity : ComponentActivity() {
 
     /** What the page can call, as window.FoldoutAndroid. */
     private inner class Bridge {
+        /** "Take Photo": opens the document scanner; the page comes back through foldoutReceivePhoto. */
+        @JavascriptInterface
+        fun scanDocument() {
+            runOnUiThread { startScan() }
+        }
+
         /** Saves a file the page made (a PDF or JPG, as a data: URL) to Downloads/Foldout. */
         @JavascriptInterface
         fun saveFile(dataUrl: String, fileName: String, mimeType: String) {
