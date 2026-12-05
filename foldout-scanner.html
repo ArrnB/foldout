@@ -1590,6 +1590,9 @@
         // looks as well supported as the page's). Either way, never sure: a
         // page with a piece missing should not be cropped or taken by itself.
         const cutOff = onBorder > 0.05;
+        // Half seen, so the half in view must be clean: a light bedspread
+        // running out of the frame is outlined only patchily.
+        if(cutOff && support < 0.75) return null;
         if(cutOff) score = Math.min(score, CUT_OFF_SCORE);
         // A side that fades rather than steps is the edge of a shadow across
         // the page, not the paper's: kept as a guess, but well short of sure,
