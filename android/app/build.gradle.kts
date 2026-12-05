@@ -38,6 +38,18 @@ android {
     sourceSets["main"].assets.srcDir(webDir)
 
     signingConfigs {
+        // Debug builds: one fixed key, so a new build installs over the old one
+        // and keeps the saved scans. CI writes it from the FOLDOUT_DEBUG_KEYSTORE
+        // secret; without it (forks, local builds) the usual per-machine key is used.
+        val debugKey = rootProject.file("debug.keystore")
+        if (debugKey.exists()) {
+            getByName("debug") {
+                storeFile = debugKey
+                storePassword = "android"
+                keyAlias = "foldoutdebug"
+                keyPassword = "android"
+            }
+        }
         if (keystoreFile.exists()) {
             create("upload") {
                 storeFile = rootProject.file(keystore.getProperty("storeFile"))
@@ -77,4 +89,6 @@ dependencies {
     // captures it by itself, crops it). Runs in Play services; if that is
     // missing, the page's own live camera is used instead.
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    // Text recognition for searchable PDFs, also on the phone through Play services.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 }
