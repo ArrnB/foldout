@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -25,6 +26,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -33,13 +35,26 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /**
  * Foldout as an Android app: the same scanner page as the website, shown in a
  * WebView, with the few things a web page cannot do by itself wired to Android:
  *
- *  - "Take Photo" opens the camera app, "Choose from Library" the photo picker
+ *  - "Take Photo" opens Google's document scanner (ML Kit), which finds, captures
+ *    and crops the page; without it, the page's own live camera or the camera app
+ *  - "Choose from Library" opens the photo picker
+ *  - text recognition (ML Kit) for searchable PDFs
+ *  - Share: the made PDF or JPGs go to the Android share sheet
+ *  - Share the app: its own APK, from the About page
  *  - saved PDFs and JPGs go to Downloads/Foldout
  *  - the Back button steps back through the scanner's screens
  *
@@ -60,13 +75,15 @@ class MainActivity : ComponentActivity() {
      * camera or picker was open. The page's request died with the old page, so the
      * photo is handed to the new page by URL once it has loaded.
      */
-    private var photoForPage: String? = null
+    private var photosForPage: List<String> = emptyList()
+    /** Whether photosForPage are pages already found and cropped by the document scanner. */
+    private var photosAreCropped = false
     private var pageLoaded = false
 
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         when {
             pendingPhoto != null -> answerPhoto(uri)
-            uri != null -> copyToCameraDir(uri)?.let { handToPage(it) }
+            uri != null -> copyToCameraDir(uri, "picked")?.let { handToPage(listOf(it)) }
         }
     }
     /**
@@ -85,8 +102,58 @@ class MainActivity : ComponentActivity() {
         val file = cameraFile
         when {
             pendingPhoto != null -> answerPhoto(if (saved && file != null) uriFor(file) else null)
-            saved && file != null && file.length() > 0 -> handToPage(file)
+            saved && file != null && file.length() > 0 -> handToPage(listOf(file))
         }
+    }
+
+    /**
+     * Page after page in one go, each cropped and turned. Full mode adds the
+     * scanner's own clean-up (shadows, stains, fingers) to its review screen.
+     */
+    private val scanner by lazy {
+        GmsDocumentScanning.getClient(
+            GmsDocumentScannerOptions.Builder()
+                .setGalleryImportAllowed(false)
+                .setPageLimit(MAX_PAGES)
+                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                .build()
+        )
+    }
+
+    private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+
+    private val scanDocument = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode != RESULT_OK) {
+            web.evaluateJavascript("window.foldoutScanCancelled && window.foldoutScanCancelled()", null)
+            return@registerForActivityResult
+        }
+        val pages = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages.orEmpty()
+        // Up to 30 full-size JPEGs: copied off the UI thread.
+        Thread {
+            val stamp = System.currentTimeMillis()
+            val files = pages.mapIndexedNotNull { i, page -> copyToCameraDir(page.imageUri, "scan$stamp-$i") }
+            runOnUiThread {
+                if (files.isEmpty()) {
+                    web.evaluateJavascript("window.foldoutScanFailed && window.foldoutScanFailed()", null)
+                    return@runOnUiThread
+                }
+                handToPage(files, cropped = true)
+                val dropped = pages.size - files.size
+                if (dropped > 0) web.evaluateJavascript("window.foldoutScanDropped && window.foldoutScanDropped($dropped)", null)
+            }
+        }.start()
+    }
+
+    private fun startScan() {
+        scanner.getStartScanIntent(this)
+            .addOnSuccessListener { sender -> scanDocument.launch(IntentSenderRequest.Builder(sender).build()) }
+            .addOnFailureListener { scanUnavailable() }
+    }
+
+    /** No Play services, or its scanner could not start: the page uses its own camera. */
+    private fun scanUnavailable() {
+        web.evaluateJavascript("window.foldoutScanUnavailable && window.foldoutScanUnavailable()", null)
     }
 
     private val cameraDir by lazy { File(cacheDir, "camera").apply { mkdirs() } }
@@ -192,24 +259,60 @@ class MainActivity : ComponentActivity() {
         cameraDir.listFiles()?.forEach { it.delete() }
     }
 
-    /** A picked photo (a content:// URL) copied to where the page can fetch it. */
-    private fun copyToCameraDir(uri: Uri): File? = try {
-        val file = File(cameraDir, "picked-${System.currentTimeMillis()}.jpg")
+    /** A picked or scanned photo copied to where the page can fetch it. */
+    private fun copyToCameraDir(uri: Uri, prefix: String): File? = try {
+        val file = File(cameraDir, "$prefix-${System.currentTimeMillis()}.jpg")
         contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
         file
     } catch (e: Exception) {
         null
     }
 
-    private fun handToPage(file: File) {
-        photoForPage = file.name
+    private fun handToPage(files: List<File>, cropped: Boolean = false) {
+        photosForPage = files.map { it.name }
+        photosAreCropped = cropped
         if (pageLoaded) sendPhotoToPage()
     }
 
     private fun sendPhotoToPage() {
-        val name = photoForPage ?: return
-        photoForPage = null
-        web.evaluateJavascript("window.foldoutReceivePhoto && window.foldoutReceivePhoto('https://$ASSET_HOST/camera/$name')", null)
+        if (photosForPage.isEmpty()) return
+        val urls = JSONArray(photosForPage.map { "https://$ASSET_HOST/camera/$it" })
+        photosForPage = emptyList()
+        web.evaluateJavascript("window.foldoutReceivePhotos && window.foldoutReceivePhotos($urls, $photosAreCropped)", null)
+    }
+
+    /**
+     * Reads the text on a page (a JPEG data: URL) and answers the page with
+     * window.foldoutTextResult(id, {lines: [{text, box: [left, top, right, bottom]}]}),
+     * or null when nothing could be read.
+     */
+    private fun recognizeText(id: Int, dataUrl: String) {
+        val answer = { json: String -> runOnUiThread { web.evaluateJavascript("window.foldoutTextResult && window.foldoutTextResult($id, $json)", null) } }
+        // Pages are read at up to about 4 MP (plenty for text); boxes are scaled
+        // back to the page's own pixels. Out of memory gives no text, not a crash.
+        var sample = 1
+        val bitmap = try {
+            val bytes = Base64.decode(dataUrl.substringAfter(','), Base64.DEFAULT)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            while (bounds.outWidth.toLong() * bounds.outHeight / (sample.toLong() * sample) > 4_000_000L) sample *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (e: Throwable) {
+            null
+        } ?: return answer("null")
+        textRecognizer.process(InputImage.fromBitmap(bitmap, 0))
+            .addOnSuccessListener { text ->
+                val lines = JSONArray()
+                for (block in text.textBlocks) for (line in block.lines) {
+                    val box = line.boundingBox ?: continue
+                    val edges = listOf(box.left, box.top, box.right, box.bottom).map { it * sample }
+                    lines.put(JSONObject().put("text", line.text).put("box", JSONArray(edges)))
+                }
+                // U+2028/2029 are valid in JSON but end a line in older JavaScript.
+                answer(JSONObject().put("lines", lines).toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
+            }
+            .addOnFailureListener { answer("null") }
+            .addOnCompleteListener { bitmap.recycle() }
     }
 
     // ------------------------------------------------------------------ the page
@@ -270,6 +373,96 @@ class MainActivity : ComponentActivity() {
 
     /** What the page can call, as window.FoldoutAndroid. */
     private inner class Bridge {
+        /** "Take Photo": opens the document scanner; the page comes back through foldoutReceivePhoto. */
+        @JavascriptInterface
+        fun scanDocument() {
+            runOnUiThread { startScan() }
+        }
+
+        /**
+         * Shares files the page made: a JSON list of {name, mime, dataUrl}.
+         * They are written to the cache's share folder (emptied each time)
+         * and offered to other apps through a FileProvider URL.
+         */
+        @JavascriptInterface
+        fun shareFiles(json: String) {
+            val uris = ArrayList<Uri>()
+            var mime = "*/*"
+            try {
+                val list = JSONArray(json)
+                val dir = File(cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                val types = mutableSetOf<String>()
+                for (i in 0 until list.length()) {
+                    val item = list.getJSONObject(i)
+                    val name = item.getString("name").replace(Regex("[^A-Za-z0-9._ -]"), "_").ifBlank { "scan" }
+                    val file = File(dir, name)
+                    file.writeBytes(Base64.decode(item.getString("dataUrl").substringAfter(','), Base64.DEFAULT))
+                    uris.add(uriFor(file))
+                    types.add(item.optString("mime", "application/octet-stream"))
+                }
+                mime = types.singleOrNull() ?: "*/*"
+            } catch (e: Throwable) {
+                runOnUiThread { Toast.makeText(this@MainActivity, R.string.share_failed, Toast.LENGTH_SHORT).show() }
+                return
+            }
+            if (uris.isEmpty()) return
+            val send = if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+            send.type = mime
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // ClipData carries the read permission to whichever app is picked.
+            send.clipData = android.content.ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
+            runOnUiThread {
+                try {
+                    startActivity(Intent.createChooser(send, null))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(this@MainActivity, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        /** {version, size, split} for the About page; split: installed in parts (Play), can't be sent as one file. */
+        @JavascriptInterface
+        fun appInfo(): String {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            val apk = File(applicationInfo.sourceDir)
+            return JSONObject()
+                .put("version", info.versionName ?: "")
+                .put("size", apk.length())
+                .put("split", !applicationInfo.splitSourceDirs.isNullOrEmpty())
+                .toString()
+        }
+
+        /** Shares the app's own APK through the share sheet. */
+        @JavascriptInterface
+        fun shareApp() {
+            try {
+                if (!applicationInfo.splitSourceDirs.isNullOrEmpty()) error("split install")
+                val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "app"
+                val dir = File(cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+                val copy = File(dir, "Foldout-$version.apk")
+                File(applicationInfo.sourceDir).inputStream().use { input -> copy.outputStream().use { input.copyTo(it) } }
+                val uri = uriFor(copy)
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("application/vnd.android.package-archive")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = android.content.ClipData.newRawUri(null, uri)
+                runOnUiThread { startActivity(Intent.createChooser(send, getString(R.string.share_app))) }
+            } catch (e: Throwable) {
+                runOnUiThread { Toast.makeText(this@MainActivity, R.string.share_failed, Toast.LENGTH_SHORT).show() }
+            }
+        }
+
+        /** Reads a page's text for a searchable PDF; answers through foldoutTextResult. */
+        @JavascriptInterface
+        fun recognizeText(id: Int, dataUrl: String) {
+            this@MainActivity.recognizeText(id, dataUrl) // runs on the bridge thread, off the UI thread
+        }
+
         /** Saves a file the page made (a PDF or JPG, as a data: URL) to Downloads/Foldout. */
         @JavascriptInterface
         fun saveFile(dataUrl: String, fileName: String, mimeType: String) {
@@ -313,5 +506,6 @@ class MainActivity : ComponentActivity() {
         const val ASSET_HOST = "appassets.androidplatform.net"
         const val START_URL = "https://$ASSET_HOST/assets/foldout-scanner.html"
         const val STATE_CAMERA_FILE = "camera_file"
+        const val MAX_PAGES = 30
     }
 }

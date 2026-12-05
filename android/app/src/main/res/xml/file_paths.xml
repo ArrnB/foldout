@@ -2,4 +2,6 @@
 <!-- The camera app writes each new photo here, in this app's cache. -->
 <paths>
     <cache-path name="camera" path="camera/" />
+    <!-- Files handed to another app through the share sheet. -->
+    <cache-path name="share" path="share/" />
 </paths>

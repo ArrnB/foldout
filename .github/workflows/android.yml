@@ -17,6 +17,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # The same debug key every build, so updates install over the app.
+      - name: Debug signing key
+        env:
+          KEY: ${{ secrets.FOLDOUT_DEBUG_KEYSTORE }}
+        run: if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > debug.keystore; fi
       - name: Build
         run: ./gradlew assembleDebug assembleRelease
       - uses: actions/upload-artifact@v4
