@@ -780,7 +780,11 @@
     els[key] = document.getElementById(id);
   });
 
+  // Pages still to come from one go of the app's document scanner (see nextScanned).
+  let scanQueue = [], scanTotal = 0, loadingFromQueue = false;
+
   function showScreen(id){
+    if(id === "screen-home") scanQueue = []; // a scan left part way is over
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     document.getElementById(id).classList.add("active");
   }
@@ -1064,6 +1068,9 @@
   // looks in a row, so a page the camera was sure of (and took by itself)
   // is cropped straight away even if this one look is less certain.
   function loadIntoCropper(file, hint){
+    if(!loadingFromQueue) scanQueue = [];
+    loadingFromQueue = false;
+    newPageTurns = 0;
     // An object URL lets the browser read the file directly, instead of
     // copying a 10+ MB photo into a base64 string first.
     if(capturedUrl) URL.revokeObjectURL(capturedUrl);
@@ -2217,7 +2224,10 @@
   }
   // By hand: the live outline goes along with its real score, so an unsure
   // outline still opens the corner screen instead of being cropped blindly.
-  els.camShutter.addEventListener("click", () => capturePhoto(cam.last ? cam.lastScore : 0));
+  // An outline kept through missed looks (cam.glitches) may be stale, so it
+  // can suggest the corners but not crop without the corner screen.
+  els.camShutter.addEventListener("click", () => capturePhoto(
+    !cam.last ? 0 : cam.glitches ? Math.min(cam.lastScore, AUTO_CROP_SCORE - 0.01) : cam.lastScore));
 
   // "Take Photo": the live camera here if possible, otherwise the phone's camera app.
   // If the live camera cannot open (permission refused, no camera, old
@@ -2249,13 +2259,12 @@
   // Several pages from one go of the document scanner: each goes through
   // the filter screen in turn ("Next page"); Cancel on the crop screen skips one.
   const WHOLE_PHOTO = { corners: [{x:0, y:0}, {x:1, y:0}, {x:1, y:1}, {x:0, y:1}], score: 1, final: true };
-  let scanQueue = [], scanTotal = 0;
   function scanPosition(){ return scanTotal - scanQueue.length; }
   function nextScanned(){
     const url = scanQueue.shift();
     fetch(url)
       .then(r => { if(!r.ok) throw new Error(r.status); return r.blob(); })
-      .then(blob => { state.editingPageId = null; loadIntoCropper(blob, WHOLE_PHOTO); })
+      .then(blob => { state.editingPageId = null; loadingFromQueue = true; loadIntoCropper(blob, WHOLE_PHOTO); })
       .catch(() => { toast("Couldn't open the photo"); if(scanQueue.length) nextScanned(); else showScreen("screen-home"); });
   }
   window.foldoutReceivePhotos = function(urls, cropped){
@@ -2270,6 +2279,8 @@
     openLiveCamera();
   };
   window.foldoutScanCancelled = function(){};
+  window.foldoutScanFailed = function(){ toast("Couldn't save the scanned pages"); };
+  window.foldoutScanDropped = function(n){ toast(`${n} scanned page${n > 1 ? "s" : ""} couldn't be saved`); };
 
   function initCropOverlay(){
     cropZoomCtrl.reset();
@@ -2499,7 +2510,12 @@
 
   els.cropReset.addEventListener("click", initCropOverlay);
   els.cropCancel.addEventListener("click", ()=> {
-    if(scanQueue.length){ toast(`Page ${scanPosition()} skipped`); nextScanned(); return; }
+    if(scanQueue.length){
+      if(!confirm(`Skip page ${scanPosition()} of ${scanTotal}? The other scanned pages are kept.`)) return;
+      toast(`Page ${scanPosition()} skipped`);
+      nextScanned();
+      return;
+    }
     showScreen("screen-home");
   });
 
@@ -3035,6 +3051,12 @@
       ? `Next page (${scanPosition()} of ${scanTotal})` : "Continue";
     const img = new Image();
     img.onload = () => {
+      if(!state.editingPageId && newPageTurns && !img.turned){
+        filterSourceDataUrl = turnedDataUrl(img, newPageTurns);
+        img.turned = true;
+        img.src = filterSourceDataUrl;
+        return;
+      }
       filterThumbCache._img = img;
       renderFilterRail(img);
       updateFilterPreview(img);
@@ -3043,24 +3065,37 @@
     img.src = sourceDataUrl;
   }
 
-  // A quarter turn clockwise. The turned photo replaces the page's unfiltered
+  // Quarter turns clockwise. The turned photo replaces the page's unfiltered
   // source, so filters, the watermark and later edits all start from it.
+  // A new page's turns are also counted, so they are made again if the page
+  // goes back to the corner screen and is straightened once more.
+  let turning = false, newPageTurns = 0;
+  function turnedDataUrl(img, quarters){
+    const c = document.createElement("canvas");
+    const sideways = quarters % 2 === 1;
+    c.width = sideways ? img.naturalHeight : img.naturalWidth;
+    c.height = sideways ? img.naturalWidth : img.naturalHeight;
+    const ctx = c.getContext("2d");
+    ctx.translate(c.width/2, c.height/2);
+    ctx.rotate(quarters * Math.PI/2);
+    ctx.drawImage(img, -img.naturalWidth/2, -img.naturalHeight/2);
+    return c.toDataURL("image/jpeg", 0.95);
+  }
   els.filterRotateBtn.addEventListener("click", () => {
     const src = filterThumbCache._img;
-    if(!src) return;
-    const c = document.createElement("canvas");
-    c.width = src.naturalHeight; c.height = src.naturalWidth;
-    const ctx = c.getContext("2d");
-    ctx.translate(c.width, 0);
-    ctx.rotate(Math.PI/2);
-    ctx.drawImage(src, 0, 0);
-    filterSourceDataUrl = c.toDataURL("image/jpeg", 0.95);
+    if(!src || turning) return;
+    turning = true;
+    filterSourceDataUrl = turnedDataUrl(src, 1);
+    filterThumbCache = {};
+    if(!state.editingPageId) newPageTurns = (newPageTurns + 1) % 4;
     const img = new Image();
     img.onload = () => {
       filterThumbCache = { _img: img };
       renderFilterRail(img);
       updateFilterPreview(img);
+      turning = false;
     };
+    img.onerror = () => { turning = false; };
     img.src = filterSourceDataUrl;
   });
 
@@ -3112,11 +3147,13 @@
   }
 
   els.filterBack.addEventListener("click", ()=>{
+    if(turning) return;
     if(state.editingPageId) showScreen("screen-home");
     else showScreen("screen-crop");
   });
 
   els.filterConfirm.addEventListener("click", ()=>{
+    if(turning) return; // the turned page is still being made
     const wasNewPage = !state.editingPageId;
     commitCurrentPageEdits();
     state.editingPageId = null;
@@ -3308,7 +3345,7 @@
   // Text recognition, in the Android app only (ML Kit, on the phone). Each
   // page's text is read once and kept for this visit; the website's PDFs
   // stay pictures only.
-  const textCache = new Map();
+  const textCache = new WeakMap(); // page -> {dataUrl, lines}
   let textRequests = 0;
   const textWaiting = {};
   window.foldoutTextResult = function(id, result){
@@ -3316,17 +3353,19 @@
     delete textWaiting[id];
     if(done) done(result);
   };
-  function readText(dataUrl){
+  function readText(page){
     const app = window.FoldoutAndroid;
     if(!app || typeof app.recognizeText !== "function") return Promise.resolve(null);
-    if(textCache.has(dataUrl)) return Promise.resolve(textCache.get(dataUrl));
+    const dataUrl = page.dataUrl;
+    const cached = textCache.get(page);
+    if(cached && cached.dataUrl === dataUrl) return Promise.resolve(cached.lines);
     const id = ++textRequests;
     return new Promise(res => {
       const timer = setTimeout(() => { delete textWaiting[id]; res(null); }, 20000);
       textWaiting[id] = result => {
         clearTimeout(timer);
         const lines = result && Array.isArray(result.lines) ? result.lines : null;
-        if(lines) textCache.set(dataUrl, lines);
+        if(lines) textCache.set(page, { dataUrl, lines });
         res(lines);
       };
       app.recognizeText(id, dataUrl);
@@ -3339,7 +3378,7 @@
     const pages = [];
     for(const page of state.pages){
       const jpeg = await getExportJpeg(page);
-      const lines = reading ? await readText(page.dataUrl) : null;
+      const lines = reading ? await readText(page) : null;
       pages.push({ bytes: dataUrlToBytes(jpeg.dataUrl), w: jpeg.w, h: jpeg.h, lines });
     }
     const blobUrl = URL.createObjectURL(buildPdf(pages));

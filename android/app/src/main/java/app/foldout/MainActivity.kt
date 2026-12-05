@@ -127,8 +127,20 @@ class MainActivity : ComponentActivity() {
             return@registerForActivityResult
         }
         val pages = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages.orEmpty()
-        val files = pages.mapIndexedNotNull { i, page -> copyToCameraDir(page.imageUri, "scan$i") }
-        if (files.isNotEmpty()) handToPage(files, cropped = true) else scanUnavailable()
+        // Up to 30 full-size JPEGs: copied off the UI thread.
+        Thread {
+            val stamp = System.currentTimeMillis()
+            val files = pages.mapIndexedNotNull { i, page -> copyToCameraDir(page.imageUri, "scan$stamp-$i") }
+            runOnUiThread {
+                if (files.isEmpty()) {
+                    web.evaluateJavascript("window.foldoutScanFailed && window.foldoutScanFailed()", null)
+                    return@runOnUiThread
+                }
+                handToPage(files, cropped = true)
+                val dropped = pages.size - files.size
+                if (dropped > 0) web.evaluateJavascript("window.foldoutScanDropped && window.foldoutScanDropped($dropped)", null)
+            }
+        }.start()
     }
 
     private fun startScan() {
@@ -274,10 +286,16 @@ class MainActivity : ComponentActivity() {
      */
     private fun recognizeText(id: Int, dataUrl: String) {
         val answer = { json: String -> runOnUiThread { web.evaluateJavascript("window.foldoutTextResult && window.foldoutTextResult($id, $json)", null) } }
+        // Pages are read at up to about 4 MP (plenty for text); boxes are scaled
+        // back to the page's own pixels. Out of memory gives no text, not a crash.
+        var sample = 1
         val bitmap = try {
             val bytes = Base64.decode(dataUrl.substringAfter(','), Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        } catch (e: Exception) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            while (bounds.outWidth.toLong() * bounds.outHeight / (sample.toLong() * sample) > 4_000_000L) sample *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (e: Throwable) {
             null
         } ?: return answer("null")
         textRecognizer.process(InputImage.fromBitmap(bitmap, 0))
@@ -285,7 +303,8 @@ class MainActivity : ComponentActivity() {
                 val lines = JSONArray()
                 for (block in text.textBlocks) for (line in block.lines) {
                     val box = line.boundingBox ?: continue
-                    lines.put(JSONObject().put("text", line.text).put("box", JSONArray(listOf(box.left, box.top, box.right, box.bottom))))
+                    val edges = listOf(box.left, box.top, box.right, box.bottom).map { it * sample }
+                    lines.put(JSONObject().put("text", line.text).put("box", JSONArray(edges)))
                 }
                 // U+2028/2029 are valid in JSON but end a line in older JavaScript.
                 answer(JSONObject().put("lines", lines).toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))

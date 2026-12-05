@@ -8,16 +8,16 @@
   permission on Android 10+. No internet permission: the page is bundled.
 
   "Take Photo" opens Google's document scanner, which runs in Play services,
-  not in this app. Its client library asks for internet and network access
-  only to send usage logs from here; they are removed, so nothing leaves the
-  phone from Foldout.
+  not in this app. Its client libraries ask for internet access only to send
+  usage logs from here; it is removed, so nothing leaves the phone from
+  Foldout. ACCESS_NETWORK_STATE stays: it only lets the logger see that
+  there is no connection (it gives no access), and its code expects it.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
