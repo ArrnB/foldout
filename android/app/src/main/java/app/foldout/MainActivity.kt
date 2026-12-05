@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -37,6 +38,11 @@ import androidx.webkit.WebViewClientCompat
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -46,6 +52,7 @@ import java.io.File
  *  - "Take Photo" opens Google's document scanner (ML Kit), which finds, captures
  *    and crops the page; without it, the page's own live camera or the camera app
  *  - "Choose from Library" opens the photo picker
+ *  - text recognition (ML Kit) for searchable PDFs
  *  - saved PDFs and JPGs go to Downloads/Foldout
  *  - the Back button steps back through the scanner's screens
  *
@@ -66,15 +73,15 @@ class MainActivity : ComponentActivity() {
      * camera or picker was open. The page's request died with the old page, so the
      * photo is handed to the new page by URL once it has loaded.
      */
-    private var photoForPage: String? = null
-    /** Whether photoForPage is a page already found and cropped by the document scanner. */
-    private var photoIsCropped = false
+    private var photosForPage: List<String> = emptyList()
+    /** Whether photosForPage are pages already found and cropped by the document scanner. */
+    private var photosAreCropped = false
     private var pageLoaded = false
 
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         when {
             pendingPhoto != null -> answerPhoto(uri)
-            uri != null -> copyToCameraDir(uri, "picked")?.let { handToPage(it) }
+            uri != null -> copyToCameraDir(uri, "picked")?.let { handToPage(listOf(it)) }
         }
     }
     /**
@@ -93,30 +100,35 @@ class MainActivity : ComponentActivity() {
         val file = cameraFile
         when {
             pendingPhoto != null -> answerPhoto(if (saved && file != null) uriFor(file) else null)
-            saved && file != null && file.length() > 0 -> handToPage(file)
+            saved && file != null && file.length() > 0 -> handToPage(listOf(file))
         }
     }
 
-    /** One page at a time, cropped and turned, no filters: Foldout has its own. */
+    /**
+     * Page after page in one go, each cropped and turned. Full mode adds the
+     * scanner's own clean-up (shadows, stains, fingers) to its review screen.
+     */
     private val scanner by lazy {
         GmsDocumentScanning.getClient(
             GmsDocumentScannerOptions.Builder()
                 .setGalleryImportAllowed(false)
-                .setPageLimit(1)
+                .setPageLimit(MAX_PAGES)
                 .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE)
+                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
                 .build()
         )
     }
+
+    private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     private val scanDocument = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode != RESULT_OK) {
             web.evaluateJavascript("window.foldoutScanCancelled && window.foldoutScanCancelled()", null)
             return@registerForActivityResult
         }
-        val page = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages?.firstOrNull()
-        val file = page?.let { copyToCameraDir(it.imageUri, "scan") }
-        if (file != null) handToPage(file, cropped = true) else scanUnavailable()
+        val pages = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages.orEmpty()
+        val files = pages.mapIndexedNotNull { i, page -> copyToCameraDir(page.imageUri, "scan$i") }
+        if (files.isNotEmpty()) handToPage(files, cropped = true) else scanUnavailable()
     }
 
     private fun startScan() {
@@ -242,16 +254,44 @@ class MainActivity : ComponentActivity() {
         null
     }
 
-    private fun handToPage(file: File, cropped: Boolean = false) {
-        photoForPage = file.name
-        photoIsCropped = cropped
+    private fun handToPage(files: List<File>, cropped: Boolean = false) {
+        photosForPage = files.map { it.name }
+        photosAreCropped = cropped
         if (pageLoaded) sendPhotoToPage()
     }
 
     private fun sendPhotoToPage() {
-        val name = photoForPage ?: return
-        photoForPage = null
-        web.evaluateJavascript("window.foldoutReceivePhoto && window.foldoutReceivePhoto('https://$ASSET_HOST/camera/$name', $photoIsCropped)", null)
+        if (photosForPage.isEmpty()) return
+        val urls = JSONArray(photosForPage.map { "https://$ASSET_HOST/camera/$it" })
+        photosForPage = emptyList()
+        web.evaluateJavascript("window.foldoutReceivePhotos && window.foldoutReceivePhotos($urls, $photosAreCropped)", null)
+    }
+
+    /**
+     * Reads the text on a page (a JPEG data: URL) and answers the page with
+     * window.foldoutTextResult(id, {lines: [{text, box: [left, top, right, bottom]}]}),
+     * or null when nothing could be read.
+     */
+    private fun recognizeText(id: Int, dataUrl: String) {
+        val answer = { json: String -> runOnUiThread { web.evaluateJavascript("window.foldoutTextResult && window.foldoutTextResult($id, $json)", null) } }
+        val bitmap = try {
+            val bytes = Base64.decode(dataUrl.substringAfter(','), Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (e: Exception) {
+            null
+        } ?: return answer("null")
+        textRecognizer.process(InputImage.fromBitmap(bitmap, 0))
+            .addOnSuccessListener { text ->
+                val lines = JSONArray()
+                for (block in text.textBlocks) for (line in block.lines) {
+                    val box = line.boundingBox ?: continue
+                    lines.put(JSONObject().put("text", line.text).put("box", JSONArray(listOf(box.left, box.top, box.right, box.bottom))))
+                }
+                // U+2028/2029 are valid in JSON but end a line in older JavaScript.
+                answer(JSONObject().put("lines", lines).toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
+            }
+            .addOnFailureListener { answer("null") }
+            .addOnCompleteListener { bitmap.recycle() }
     }
 
     // ------------------------------------------------------------------ the page
@@ -318,6 +358,12 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { startScan() }
         }
 
+        /** Reads a page's text for a searchable PDF; answers through foldoutTextResult. */
+        @JavascriptInterface
+        fun recognizeText(id: Int, dataUrl: String) {
+            this@MainActivity.recognizeText(id, dataUrl) // runs on the bridge thread, off the UI thread
+        }
+
         /** Saves a file the page made (a PDF or JPG, as a data: URL) to Downloads/Foldout. */
         @JavascriptInterface
         fun saveFile(dataUrl: String, fileName: String, mimeType: String) {
@@ -361,5 +407,6 @@ class MainActivity : ComponentActivity() {
         const val ASSET_HOST = "appassets.androidplatform.net"
         const val START_URL = "https://$ASSET_HOST/assets/foldout-scanner.html"
         const val STATE_CAMERA_FILE = "camera_file"
+        const val MAX_PAGES = 30
     }
 }

@@ -14,13 +14,16 @@ Putting it on the Google Play Store: see [PLAY_STORE.md](PLAY_STORE.md).
 
 `android/` is a minimal Kotlin app that shows `foldout-scanner.html` in a WebView. The HTML is copied in from the repository root at build time, so the website and the app are always the same scanner. The app adds only what a web page cannot do by itself:
 
-- **Take Photo** opens Google's on-device document scanner (ML Kit, part of Google Play services): it finds the page, captures it by itself and crops it, and the page comes straight to Foldout's filter screen. It is far more reliable than Foldout's own detector on hard backgrounds (a white page on a pale bedsheet, which Foldout's detector misses). On phones without Play services, Foldout's own live camera is used instead (see *Live camera* above). **Choose from Library** opens the system photo picker
+- **Take Photo** opens Google's on-device document scanner (ML Kit, part of Google Play services): it finds the page, captures it by itself and crops it. It is far more reliable than Foldout's own detector on hard backgrounds (a white page on a pale bedsheet, which Foldout's detector misses). Up to 30 pages can be scanned in one go; its review screen also offers its own clean-up (shadows, stains, fingers). Back in Foldout each page goes through the filter screen in turn (**Next page (2 of 5)**); Cancel on the corner screen skips a page. On phones without Play services, Foldout's own live camera is used instead (see *Live camera* below). **Choose from Library** opens the system photo picker
+- **Searchable PDFs**: the text on each page is read on the phone (ML Kit text recognition, Latin alphabet) and written into the PDF as an invisible layer, so it can be searched and copied. Accents and other non-ASCII characters are simplified (é becomes e; other scripts become "?")
 - **Save as PDF / images** writes to *Downloads/Foldout* (through MediaStore, so no storage permission)
 - The **Back** button steps back through the scanner's screens and closes the app from the home screen
 - If the camera permission is refused, Take Photo falls back to the photo picker
 - If Android stops the app while the phone's camera app is open (common on low memory), the photo is still delivered when it comes back
 
-It asks for **one permission, the camera**, for the live viewfinder, and only the first time you tap Take Photo. Frames are looked at on the phone and never leave it. It has **no internet permission**: the page is bundled inside the app.
+It asks for **one permission, the camera**, for the live viewfinder, and only the first time you tap Take Photo. Frames are looked at on the phone and never leave it. It has **no internet permission**: the page is bundled inside the app. (The ML Kit libraries ask for internet access to send usage logs; the manifest removes it. The scanner and text recognition models are fetched by Google Play services itself.)
+
+Debug builds from CI are signed with one fixed key (the `FOLDOUT_DEBUG_KEYSTORE` repository secret), so a new build installs over the old one and keeps saved scans. Without the secret (forks, local builds) the usual per-machine debug key is used.
 
 Build it with Android Studio (open the `android/` folder), or from the command line:
 
@@ -38,7 +41,7 @@ GitHub Actions builds the app on every push and attaches the debug APK to each r
 - "Scan page" opens a choice of **Take Photo** or **Choose from Library** (existing photo)
 
 ### Live camera with auto-capture
-- **Take Photo** opens a live viewfinder inside Foldout. About seven times a second the picture is run through the page detector, and the page is outlined as it comes into frame
+- **Take Photo** opens a live viewfinder inside Foldout. About seven times a second the picture is run through the page detector, and the page is outlined as it comes into frame. Detection runs in a background worker, so the viewfinder and buttons don't stutter while a frame is looked at
 - With **Auto** on (the switch at the top right, remembered), once the page has been found with confidence and holds still for about a second, the ring on the shutter fills and the photo is taken by itself, then cropped and straightened straight away
 - If the page runs out of the picture, the camera says to move back rather than taking a photo with a piece missing
 - A look or two that misses the page (a flicker of light, a frame caught mid-focus) doesn't restart the ring or hide the outline, and a page turned about 45° doesn't count as moving when the detector swaps which corner it calls top-left
@@ -66,6 +69,7 @@ GitHub Actions builds the app on every push and attaches the debug APK to each r
 
 ### Filters
 - Original, Enhance (contrast/brightness), B&W, Grayscale
+- The turn button (top right) turns the page a quarter turn clockwise; it sticks with the page
 - Live thumbnail previews for each option
 
 ### Watermark
@@ -113,5 +117,5 @@ Everything — image capture, the perspective warp, filters, watermark compositi
 ## Possible next steps
 
 - Shadow and glare removal on the straightened page
-- OCR / searchable-text layer in the exported PDF
+- OCR / searchable-text layer for the website's PDFs (the Android app has one)
 - Zip bundling for multi-image export

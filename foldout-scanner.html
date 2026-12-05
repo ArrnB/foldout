@@ -567,9 +567,14 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="brand-name">Edit page</div>
-      <button class="icon-btn" id="filter-fullscreen-btn" aria-label="view fullscreen">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M8 4H5C4.44772 4 4 4.44772 4 5V8M20 8V5C20 4.44772 19.5523 4 19 4H16M16 20H19C19.5523 20 20 19.5523 20 19V16M4 16V19C4 19.5523 4.44772 20 5 20H8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
+      <div style="display:flex; gap:8px;">
+        <button class="icon-btn" id="filter-rotate-btn" aria-label="turn page a quarter turn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 11A8 8 0 1 0 17.66 16.66M20 4V11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" id="filter-fullscreen-btn" aria-label="view fullscreen">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M8 4H5C4.44772 4 4 4.44772 4 5V8M20 8V5C20 4.44772 19.5523 4 19 4H16M16 20H19C19.5523 20 20 19.5523 20 19V16M4 16V19C4 19.5523 4.44772 20 5 20H8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
     </div>
     <div class="editor-tabs">
       <button class="editor-tab active" id="tab-filters-btn">Filters</button>
@@ -760,7 +765,7 @@
    "crop-hint","auto-crop",
    "take-photo-item","cam-stage","cam-video","cam-svg","cam-quad","cam-close","cam-auto","cam-status","cam-shutter","cam-ring",
    "crop-zoom-in","crop-zoom-out",
-   "filter-preview-img","filter-stage","filter-rail","filter-confirm","filter-back","filter-fullscreen-btn",
+   "filter-preview-img","filter-stage","filter-rail","filter-confirm","filter-back","filter-fullscreen-btn","filter-rotate-btn",
    "filter-zoom-in","filter-zoom-out",
    "tab-filters-btn","tab-watermark-btn","watermark-panel",
    "wm-apply-all","wm-scope-hint","wm-overrides-section","wm-page-select","wm-text","wm-style-group","wm-font-group",
@@ -2039,6 +2044,7 @@
     cam.last = null; cam.shown = null; cam.steadySince = 0; cam.glitches = 0;
     drawQuad(null);
     cam.running = true;
+    cam.frameId = (cam.frameId || 0) + 1; // answers for an earlier camera are ignored
     cam.timer = setTimeout(camTick, FRAME_MS);
     return true;
   }
@@ -2078,9 +2084,49 @@
     els.camQuad.classList.toggle("steady", !!steady);
   }
 
+  // The live camera's detection runs in a worker, so the viewfinder and the
+  // buttons stay smooth while a frame is looked at (~100 ms on a phone).
+  // The worker is made from detectDocument's own source; where workers are
+  // not available it runs here as before.
+  const detectWorker = (() => {
+    try{
+      const src = detectDocument.toString() + `
+        onmessage = e => {
+          const { id, data, w, h } = e.data;
+          let found = null;
+          try{ found = detectDocument(new Uint8ClampedArray(data), w, h); }catch(_){}
+          if(found) found = { corners: found.corners, score: found.score, cutOff: found.cutOff, method: found.method };
+          postMessage({ id, found, w, h });
+        };`;
+      const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+      const worker = new Worker(url);
+      worker.onmessage = e => {
+        const { id, found, w, h } = e.data;
+        if(id !== cam.frameId || !cam.running) return; // a frame from a closed camera
+        if(!cam.busy) handleDetection(found, w, h);
+        cam.timer = setTimeout(camTick, FRAME_MS);
+      };
+      worker.onerror = () => { cam.useWorker = false; if(cam.running) cam.timer = setTimeout(camTick, FRAME_MS); };
+      return worker;
+    }catch(_){
+      return null;
+    }
+  })();
+
   function camTick(){
     if(!cam.running) return;
     const v = els.camVideo;
+    if(v.videoWidth && !cam.busy && detectWorker && cam.useWorker !== false){
+      const scale = DETECT_SIZE / Math.max(v.videoWidth, v.videoHeight);
+      const w = Math.round(v.videoWidth*scale), h = Math.round(v.videoHeight*scale);
+      if(cam.canvas.width !== w || cam.canvas.height !== h){ cam.canvas.width = w; cam.canvas.height = h; }
+      cam.ctx.imageSmoothingQuality = "high";
+      cam.ctx.drawImage(v, 0, 0, w, h);
+      const data = cam.ctx.getImageData(0, 0, w, h).data;
+      cam.frameId = (cam.frameId || 0) + 1;
+      detectWorker.postMessage({ id: cam.frameId, data: data.buffer, w, h }, [data.buffer]);
+      return; // the worker's answer schedules the next look
+    }
     if(v.videoWidth && !cam.busy){
       const scale = DETECT_SIZE / Math.max(v.videoWidth, v.videoHeight);
       const w = Math.round(v.videoWidth*scale), h = Math.round(v.videoHeight*scale);
@@ -2197,9 +2243,28 @@
     if(liveCameraFailed) return; // the label opens the camera input as normal
     e.preventDefault();
     els.scanMenu.hidden = true;
-    if(appScanner){ window.FoldoutAndroid.scanDocument(); return; }
+    if(appScanner){ scanQueue = []; window.FoldoutAndroid.scanDocument(); return; }
     openLiveCamera();
   });
+  // Several pages from one go of the document scanner: each goes through
+  // the filter screen in turn ("Next page"); Cancel on the crop screen skips one.
+  const WHOLE_PHOTO = { corners: [{x:0, y:0}, {x:1, y:0}, {x:1, y:1}, {x:0, y:1}], score: 1, final: true };
+  let scanQueue = [], scanTotal = 0;
+  function scanPosition(){ return scanTotal - scanQueue.length; }
+  function nextScanned(){
+    const url = scanQueue.shift();
+    fetch(url)
+      .then(r => { if(!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(blob => { state.editingPageId = null; loadIntoCropper(blob, WHOLE_PHOTO); })
+      .catch(() => { toast("Couldn't open the photo"); if(scanQueue.length) nextScanned(); else showScreen("screen-home"); });
+  }
+  window.foldoutReceivePhotos = function(urls, cropped){
+    if(!urls.length) return;
+    if(urls.length === 1){ window.foldoutReceivePhoto(urls[0], cropped); return; }
+    scanQueue = urls.slice();
+    scanTotal = urls.length;
+    nextScanned();
+  };
   window.foldoutScanUnavailable = function(){
     appScanner = false;
     openLiveCamera();
@@ -2433,7 +2498,10 @@
   }
 
   els.cropReset.addEventListener("click", initCropOverlay);
-  els.cropCancel.addEventListener("click", ()=> showScreen("screen-home"));
+  els.cropCancel.addEventListener("click", ()=> {
+    if(scanQueue.length){ toast(`Page ${scanPosition()} skipped`); nextScanned(); return; }
+    showScreen("screen-home");
+  });
 
   /* ---------- Perspective transform (Heckbert square-to-quad) ---------- */
   function squareToQuadMatrix(p){ // p: array of 4 {x,y} in order TL,TR,BR,BL
@@ -2704,6 +2772,7 @@
     if(state.editingPageId){
       const p = state.pages.find(pg=>pg.id===state.editingPageId);
       p.dataUrl = finalDataUrl;
+      p.dataUrlRaw = filterSourceDataUrl; // it may have been turned
       p.filter = selectedFilter;
       p.watermarkOverride = watermarkOverride;
     } else {
@@ -2962,6 +3031,8 @@
     loadWatermarkDraftForCurrentPage();
     setFilterTab("filters");
     syncWatermarkUI();
+    els.filterConfirm.textContent = !state.editingPageId && scanQueue.length
+      ? `Next page (${scanPosition()} of ${scanTotal})` : "Continue";
     const img = new Image();
     img.onload = () => {
       filterThumbCache._img = img;
@@ -2971,6 +3042,27 @@
     };
     img.src = sourceDataUrl;
   }
+
+  // A quarter turn clockwise. The turned photo replaces the page's unfiltered
+  // source, so filters, the watermark and later edits all start from it.
+  els.filterRotateBtn.addEventListener("click", () => {
+    const src = filterThumbCache._img;
+    if(!src) return;
+    const c = document.createElement("canvas");
+    c.width = src.naturalHeight; c.height = src.naturalWidth;
+    const ctx = c.getContext("2d");
+    ctx.translate(c.width, 0);
+    ctx.rotate(Math.PI/2);
+    ctx.drawImage(src, 0, 0);
+    filterSourceDataUrl = c.toDataURL("image/jpeg", 0.95);
+    const img = new Image();
+    img.onload = () => {
+      filterThumbCache = { _img: img };
+      renderFilterRail(img);
+      updateFilterPreview(img);
+    };
+    img.src = filterSourceDataUrl;
+  });
 
   // The full-size filtered page, made the first time a filter is actually
   // looked at and kept while this screen is open.
@@ -3028,6 +3120,11 @@
     const wasNewPage = !state.editingPageId;
     commitCurrentPageEdits();
     state.editingPageId = null;
+    if(wasNewPage && scanQueue.length){
+      toast(`Page added · ${scanPosition()} of ${scanTotal}`);
+      nextScanned();
+      return;
+    }
     toast(wasNewPage ? "Page added" : "Filter updated");
     showScreen("screen-home");
   });
@@ -3138,8 +3235,35 @@
      (the DCTDecode filter), so a PDF here is just a few lines of text
      around each page's bytes. No library, nothing downloaded, and the
      pages are not compressed a second time. Pages are A4 portrait with
-     each scan centred inside an 8 mm margin. */
-  function buildPdf(pages){ // pages: [{bytes, w, h}]
+     each scan centred inside an 8 mm margin.
+     In the Android app each page also carries the text read from it
+     (lines with their boxes, in the photo's pixels), written over the
+     picture as invisible text, so the PDF can be searched and copied from. */
+  function pdfText(t){
+    // Helvetica's built-in encoding: plain ASCII, with the usual typographic
+    // marks folded into it; anything else becomes "?".
+    return t.replace(/[\u2018\u2019\u201A\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"')
+      .replace(/[\u2013\u2014\u2212]/g, "-").replace(/\u2026/g, "...")
+      .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, "\\$&");
+  }
+  function textLayer(lines, pw, ph, x, y, w, h){
+    const sx = w / pw, sy = h / ph;
+    let out = " BT 3 Tr";
+    for(const ln of lines){
+      const [l, t, r, b] = ln.box;
+      const size = Math.max(1, (b - t) * sy * 0.9);
+      const width = (r - l) * sx;
+      const chars = ln.text.length;
+      if(!chars || width <= 0) continue;
+      const scale = Math.max(10, Math.min(500, 100 * width / (chars * size * 0.5)));
+      const bx = x + l * sx, by = y + h - b * sy + (b - t) * sy * 0.2;
+      out += ` /F1 ${size.toFixed(2)} Tf ${scale.toFixed(1)} Tz 1 0 0 1 ${bx.toFixed(2)} ${by.toFixed(2)} Tm (${pdfText(ln.text)}) Tj`;
+    }
+    return out + " ET";
+  }
+
+  function buildPdf(pages){ // pages: [{bytes, w, h, lines?}]
     const enc = new TextEncoder();
     const parts = [];
     const offsets = [];
@@ -3150,6 +3274,7 @@
     const PW = 595.28, PH = 841.89;   // A4 in points
     const M = 22.68;                  // 8 mm
     const pageIds = pages.map((_, i) => 3 + i*3);
+    const fontId = 3 + pages.length*3;
 
     push("%PDF-1.4\n%âãÏÓ\n");
     obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
@@ -3159,8 +3284,9 @@
       let w = PW - 2*M, h = w * pg.h / pg.w;
       if(h > PH - 2*M){ h = PH - 2*M; w = h * pg.w / pg.h; }
       const x = (PW - w)/2, y = (PH - h)/2;
-      const content = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
-      obj(pageId, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`));
+      let content = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+      if(pg.lines && pg.lines.length) content += textLayer(pg.lines, pg.w, pg.h, x, y, w, h);
+      obj(pageId, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${imageId} 0 R >> /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`));
       obj(contentId, () => { push(`<< /Length ${content.length} >>\nstream\n`); push(content); push("\nendstream"); });
       obj(imageId, () => {
         push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`);
@@ -3169,7 +3295,8 @@
       });
     });
 
-    const count = 3 + pages.length*3;
+    obj(fontId, () => push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"));
+    const count = fontId + 1;
     const xrefAt = pos;
     let xref = `xref\n0 ${count}\n0000000000 65535 f \n`;
     for(let id=1; id<count; id++) xref += String(offsets[id]).padStart(10, "0") + " 00000 n \n";
@@ -3178,12 +3305,42 @@
     return new Blob(parts, {type: "application/pdf"});
   }
 
+  // Text recognition, in the Android app only (ML Kit, on the phone). Each
+  // page's text is read once and kept for this visit; the website's PDFs
+  // stay pictures only.
+  const textCache = new Map();
+  let textRequests = 0;
+  const textWaiting = {};
+  window.foldoutTextResult = function(id, result){
+    const done = textWaiting[id];
+    delete textWaiting[id];
+    if(done) done(result);
+  };
+  function readText(dataUrl){
+    const app = window.FoldoutAndroid;
+    if(!app || typeof app.recognizeText !== "function") return Promise.resolve(null);
+    if(textCache.has(dataUrl)) return Promise.resolve(textCache.get(dataUrl));
+    const id = ++textRequests;
+    return new Promise(res => {
+      const timer = setTimeout(() => { delete textWaiting[id]; res(null); }, 20000);
+      textWaiting[id] = result => {
+        clearTimeout(timer);
+        const lines = result && Array.isArray(result.lines) ? result.lines : null;
+        if(lines) textCache.set(dataUrl, lines);
+        res(lines);
+      };
+      app.recognizeText(id, dataUrl);
+    });
+  }
+
   els.exportPdfOpt.addEventListener("click", async ()=>{
-    toast("Making PDF…");
+    const reading = window.FoldoutAndroid && typeof window.FoldoutAndroid.recognizeText === "function";
+    toast(reading ? "Reading text and making PDF…" : "Making PDF…");
     const pages = [];
     for(const page of state.pages){
       const jpeg = await getExportJpeg(page);
-      pages.push({ bytes: dataUrlToBytes(jpeg.dataUrl), w: jpeg.w, h: jpeg.h });
+      const lines = reading ? await readText(page.dataUrl) : null;
+      pages.push({ bytes: dataUrlToBytes(jpeg.dataUrl), w: jpeg.w, h: jpeg.h, lines });
     }
     const blobUrl = URL.createObjectURL(buildPdf(pages));
     triggerDownload(blobUrl, safeName()+".pdf");
@@ -3280,10 +3437,10 @@
   // request was lost).
   // cropped: the document scanner already found the page and cut it out.
   window.foldoutReceivePhoto = function(url, cropped){
-    const whole = { corners: [{x:0, y:0}, {x:1, y:0}, {x:1, y:1}, {x:0, y:1}], score: 1, final: true };
+    scanQueue = [];
     fetch(url)
       .then(r => { if(!r.ok) throw new Error(r.status); return r.blob(); })
-      .then(blob => { state.editingPageId = null; loadIntoCropper(blob, cropped ? whole : undefined); })
+      .then(blob => { state.editingPageId = null; loadIntoCropper(blob, cropped ? WHOLE_PHOTO : undefined); })
       .catch(() => toast("Couldn't open the photo"));
   };
 
