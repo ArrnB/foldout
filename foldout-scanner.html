@@ -1604,8 +1604,11 @@
         // at all, and so must most of the part of it inside the photo (an
         // outline that is mostly the photo's border is no evidence of a page).
         if(support < 0.5 || insideSupport < 0.5) return null;
-        // Sure when all four sides run along real edges and the page is comfortably sized.
-        let score = Math.max(0, Math.min(1, support * Math.min(1, share/0.25)));
+        // Sure when all four sides run along real edges and the page fills at
+        // least 15% of the photo (still 1.2 megapixels of page at 4K). On
+        // 2,272 SmartDoc frames, 25% here held back 625 right outlines and
+        // 15% let through no wrong ones.
+        let score = Math.max(0, Math.min(1, support * Math.min(1, share/0.15)));
         // Part of the outline is the photo's own border: the page runs out of
         // the picture, or this is not the page at all but whatever reaches the
         // border (with the photo's edge standing in for a side, such an outline
